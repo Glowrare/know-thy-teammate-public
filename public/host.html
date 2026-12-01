@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Know Thy Teammate – Host</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    .screen {
+      display: none;
+      min-height: 100vh;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, .07);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 16px;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #000;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      border-radius: 10px;
+      padding: .7rem 1.6rem;
+      transition: transform .15s, box-shadow .15s;
+    }
+
+    .btn-gold:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, .4);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 2px solid rgba(255, 255, 255, .3);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 10px;
+      padding: .6rem 1.4rem;
+      transition: all .15s;
+    }
+
+    .btn-outline:hover {
+      border-color: #f59e0b;
+      color: #f59e0b;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, .2);
+      border: 1px solid #ef4444;
+      color: #ef4444;
+      cursor: pointer;
+      border-radius: 8px;
+      padding: .4rem .9rem;
+      font-size: .8rem;
+      font-weight: 600;
+    }
+
+    .btn-sm {
+      padding: .4rem 1rem;
+      font-size: .85rem;
+      border-radius: 8px;
+    }
+
+    /* Member card in roster */
+    .member-chip {
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 12px;
+      padding: .6rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+    }
+
+    /* Avatars */
+    .avatar {
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      flex-shrink: 0;
+      font-size: 1rem;
+    }
+
+    /* Game board grid */
+    .member-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(130px, 1fr));
+      gap: 1rem;
+    }
+
+    .member-tile {
+      background: rgba(255, 255, 255, .07);
+      border: 2px solid rgba(255, 255, 255, .15);
+      border-radius: 14px;
+      padding: 1rem .5rem;
+      text-align: center;
+      cursor: default;
+      transition: all .3s;
+    }
+
+    .member-tile.done {
+      opacity: .3;
+      filter: grayscale(1);
+    }
+
+    .member-tile.rolling {
+      border-color: #f59e0b;
+      box-shadow: 0 0 20px rgba(245, 158, 11, .6);
+      transform: scale(1.06);
+    }
+
+    .member-tile.selected {
+      border-color: #10b981;
+      box-shadow: 0 0 24px rgba(16, 185, 129, .5);
+      transform: scale(1.08);
+    }
+
+    /* Answer option display */
+    .opt-box {
+      background: rgba(255, 255, 255, .08);
+      border: 2px solid rgba(255, 255, 255, .2);
+      border-radius: 12px;
+      padding: .8rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+      transition: all .3s;
+    }
+
+    .opt-box.correct {
+      background: rgba(16, 185, 129, .15);
+      border-color: #10b981;
+      color: #6ee7b7;
+    }
+
+    .opt-box.wrong {
+      background: rgba(239, 68, 68, .1);
+      border-color: rgba(239, 68, 68, .4);
+      opacity: .6;
+    }
+
+    /* Timer bar */
+    .timer-bar {
+      height: 8px;
+      background: #374151;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #f59e0b, #ef4444);
+      border-radius: 4px;
+      transition: width 1s linear;
+    }
+
+    /* Statement cards */
+    .stmt-card {
+      background: rgba(255, 255, 255, .07);
+      border: 2px solid rgba(255, 255, 255, .15);
+      border-radius: 14px;
+      padding: 1rem 1.2rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      transition: all .3s;
+    }
+
+    .stmt-card.is-truth {
+      background: rgba(16, 185, 129, .12);
+      border-color: #10b981;
+    }
+
+    .stmt-card.is-lie {
+      background: rgba(239, 68, 68, .12);
+      border-color: #ef4444;
+      text-decoration: line-through;
+      opacity: .8;
+    }
+
+    /* Score widget */
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      padding: .4rem .8rem;
+      border-radius: 8px;
+    }
+
+    .score-row:nth-child(odd) {
+      background: rgba(255, 255, 255, .04);
+    }
+
+    /* Dice face */
+    .dice-wrap {
+      font-size: 8rem;
+      display: inline-block;
+      transition: transform .1s;
+    }
+
+    .dice-wrap.spinning {
+      animation: spinDice .12s linear infinite;
+    }
+
+    @keyframes spinDice {
+      0% {
+        transform: rotate(0) scale(1);
+      }
+
+      50% {
+        transform: rotate(180deg) scale(1.1);
+      }
+
+      100% {
+        transform: rotate(360deg) scale(1);
+      }
+    }
+
+    /* Profile card details */
+    .detail-row {
+      display: flex;
+      align-items: center;
+      padding: .6rem .8rem;
+      border-radius: 8px;
+    }
+
+    .detail-row:nth-child(odd) {
+      background: rgba(255, 255, 255, .04);
+    }
+
+    /* Modal */
+    .modal-back {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .7);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-box {
+      background: #1e1b4b;
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 20px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    input[type=text],
+    input[type=number],
+    select,
+    textarea {
+      width: 100%;
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 8px;
+      color: #fff;
+      padding: .55rem .9rem;
+      font-family: inherit;
+      font-size: .9rem;
+      outline: none;
+    }
+
+    input[type=text]:focus,
+    input[type=number]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: #f59e0b;
+    }
+
+    select option {
+      background: #1e1b4b;
+    }
+
+    label {
+      font-size: .85rem;
+      color: rgba(255, 255, 255, .7);
+      display: block;
+      margin-bottom: .25rem;
+      font-weight: 600;
+    }
+
+    .tab-btn {
+      padding: .5rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: .9rem;
+      transition: all .2s;
+    }
+
+    .tab-btn.active {
+      background: #f59e0b;
+      color: #000;
+    }
+
+    .tab-btn:not(.active) {
+      background: rgba(255, 255, 255, .08);
+      color: #fff;
+    }
+
+    .badge {
+      font-size: .7rem;
+      font-weight: 700;
+      padding: .15rem .5rem;
+      border-radius: 99px;
+    }
+
+    /* Toasts */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99;
+      padding: .7rem 1.5rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: .9rem;
+      display: none;
+      animation: fadeInUp .3s ease;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+
+    .audio-control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      padding: .55rem .75rem;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .03);
+    }
+
+    #audio-volume {
+      width: 150px;
+      accent-color: #f59e0b;
+    }
+
+    #finale-confetti {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 80;
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════════════════════════════════ SCREEN: CREATE ═══════════════════════ -->
+  <div id="scr-create" class="screen active flex-col items-center justify-center p-6 text-center gap-6">
+    <div>
+      <div class="text-5xl mb-2">🎲</div>
+      <h1 class="text-4xl font-black mb-1"
+        style="background:linear-gradient(135deg,#f59e0b,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+        Know Thy Teammate</h1>
+      <p class="text-white/60 text-lg">The ultimate team quiz experience</p>
+    </div>
+    <div class="card p-8 flex flex-col items-center gap-4" style="max-width:420px;width:100%;">
+      <div class="text-white/60 text-sm">HOST PANEL</div>
+      <h2 class="text-2xl font-bold">Start a New Game</h2>
+      <p class="text-white/50 text-sm text-center">Create a room, set up your team members, and roll the dice!</p>
+      <button class="btn-gold text-lg w-full mt-2" onclick="createRoom()">✦ Create Room</button>
+    </div>
+    <p class="text-white/30 text-xs">Players join at: <span id="base-url"></span></p>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: SETUP ════════════════════════ -->
+  <div id="scr-setup" class="screen flex-col" style="min-height:100vh;">
+    <!-- Top bar -->
+    <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">🎲</span>
+        <span class="font-black text-xl"
+          style="background:linear-gradient(135deg,#f59e0b,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Know
+          Thy Teammate</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-white/50 text-sm">Room Code:</span>
+        <span id="room-code-badge" class="font-black text-2xl text-yellow-400 tracking-widest"></span>
+      </div>
+    </div>
+
+    <div class="flex flex-1 overflow-hidden" style="height:calc(100vh - 64px);">
+      <!-- Left: Members + Settings -->
+      <div class="flex-1 overflow-y-auto p-6 flex flex-col gap-5" style="max-width:640px;">
+
+        <!-- Tabs -->
+        <div class="flex gap-2">
+          <button class="tab-btn active" id="tab-members-btn" onclick="switchTab('members')">👥 Members</button>
+          <button class="tab-btn" id="tab-settings-btn" onclick="switchTab('settings')">⚙️ Settings</button>
+        </div>
+
+        <!-- Members Tab -->
+        <div id="tab-members">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xl font-bold">Team Members</h2>
+            <div class="flex gap-2">
+              <button class="btn-outline btn-sm" onclick="loadSampleData()">📋 Sample Data</button>
+              <button class="btn-gold btn-sm" onclick="openMemberModal()">+ Add Member</button>
+            </div>
+          </div>
+          <div class="card p-3 mb-3 flex flex-col gap-2">
+            <p class="text-white/60 text-xs font-semibold uppercase tracking-wide">Saved Member Lists</p>
+            <div class="flex gap-2 flex-wrap">
+              <select id="dataset-select" class="flex-1 min-w-[220px]"></select>
+              <button class="btn-outline btn-sm" onclick="loadSelectedDataset()">Load</button>
+              <button class="btn-outline btn-sm" onclick="saveCurrentMembersDataset()">Save Current</button>
+              <button class="btn-outline btn-sm" onclick="exportSelectedDataset()">Export Selected</button>
+              <button class="btn-outline btn-sm" onclick="triggerJsonImport()">Import JSON</button>
+              <button class="btn-outline btn-sm" onclick="renameSelectedDataset()">Rename</button>
+              <button class="btn-danger" onclick="deleteSelectedDataset()">Delete</button>
+            </div>
+            <p id="dataset-meta" class="text-white/40 text-xs">No saved lists yet.</p>
+          </div>
+          <div id="member-list" class="flex flex-col gap-2">
+            <p class="text-white/40 text-sm text-center py-6">No members yet. Add your team!</p>
+          </div>
+        </div>
+
+        <!-- Settings Tab -->
+        <div id="tab-settings" class="hidden flex-col gap-5">
+          <h2 class="text-xl font-bold">Game Settings</h2>
+          <div class="card p-5 flex flex-col gap-4">
+            <div>
+              <label>Default Truths per Member</label>
+              <input type="number" id="s-truths" min="2" max="5" value="2" class="mt-1" style="max-width:100px;"
+                oninput="saveSettings()" />
+              <p class="text-white/40 text-xs mt-1">Each member can still have their own count.</p>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="mb-0">Countdown Timer</label>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="s-timer" class="sr-only" checked onchange="toggleTimer()" />
+                  <div
+                    class="w-11 h-6 bg-gray-600 rounded-full peer-checked:bg-yellow-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"
+                    id="toggle-track"></div>
+                </label>
+              </div>
+            </div>
+            <div id="timer-settings">
+              <label>Timer Duration</label>
+              <div class="flex gap-2 flex-wrap mt-1">
+                <button class="btn-outline btn-sm timer-pick" data-val="10" onclick="pickTimer(10)">10s</button>
+                <button class="btn-outline btn-sm timer-pick active-timer" data-val="15"
+                  onclick="pickTimer(15)">15s</button>
+                <button class="btn-outline btn-sm timer-pick" data-val="20" onclick="pickTimer(20)">20s</button>
+                <button class="btn-outline btn-sm timer-pick" data-val="30" onclick="pickTimer(30)">30s</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-2">Host Audio</label>
+              <div class="flex flex-col gap-2">
+                <div class="audio-control-row">
+                  <span class="text-sm text-white/80">Master Mute</span>
+                  <input type="checkbox" id="a-muted" onchange="toggleAudioMute()" />
+                </div>
+                <div class="audio-control-row">
+                  <span class="text-sm text-white/80">Suspense Music</span>
+                  <input type="checkbox" id="a-music" checked onchange="toggleAudioMusic()" />
+                </div>
+                <div class="audio-control-row">
+                  <span class="text-sm text-white/80">Volume</span>
+                  <input type="range" id="audio-volume" min="0" max="100" value="65"
+                    oninput="setAudioVolume(this.value)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scoring guide -->
+          <div class="card p-4">
+            <h3 class="font-bold mb-2 text-sm">✦ Scoring Guide</h3>
+            <div class="text-white/60 text-sm flex flex-col gap-1">
+              <div class="flex justify-between"><span>MCQ correct answer</span><span class="text-yellow-400">+10
+                  pts</span></div>
+              <div class="flex justify-between"><span>Timer speed bonus</span><span class="text-yellow-400">+0–5
+                  pts</span></div>
+              <div class="flex justify-between"><span>Truths & Lie correct</span><span class="text-yellow-400">+20
+                  pts</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Lobby + QR + Start -->
+      <div class="w-72 border-l border-white/10 overflow-y-auto p-5 flex flex-col gap-5 flex-shrink-0">
+        <!-- QR -->
+        <div class="card p-4 flex flex-col items-center gap-2 text-center">
+          <p class="text-white/60 text-xs font-bold uppercase tracking-wide">Players Join At</p>
+          <p id="join-url-display" class="text-yellow-400 font-bold text-xs break-all"></p>
+          <img id="qr-img" src="" alt="QR" class="rounded-lg" style="width:150px;height:150px;display:none;" />
+          <p class="text-white/50 text-xs">or scan QR code</p>
+        </div>
+
+        <!-- Players in lobby -->
+        <div class="card p-4 flex-1">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold">Lobby</h3>
+            <span id="lobby-count" class="badge bg-white/10 text-white">0 / 15</span>
+          </div>
+          <div id="lobby-list" class="flex flex-col gap-1 text-sm">
+            <p class="text-white/30 text-xs text-center py-2">Waiting for players…</p>
+          </div>
+        </div>
+
+        <!-- Start button -->
+        <div>
+          <p id="start-warning" class="text-red-400 text-xs text-center mb-2 hidden">Add at least 2 members to start.
+          </p>
+          <button class="btn-gold w-full text-base" onclick="startGame()">🚀 Start Game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: BOARD ════════════════════════ -->
+  <div id="scr-board" class="screen flex-col p-6 gap-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-2xl font-black">Game Board</h2>
+        <p id="board-remaining" class="text-white/50 text-sm"></p>
+      </div>
+      <div class="flex gap-2 items-center">
+        <button class="btn-outline btn-sm" onclick="toggleScoreboard()">📊 Scores</button>
+        <span class="text-yellow-400 font-black text-xl tracking-widest" id="board-room-code"></span>
+      </div>
+    </div>
+
+    <!-- Member grid -->
+    <div id="member-grid" class="member-grid flex-1"></div>
+
+    <!-- Roll button -->
+    <div class="flex flex-col items-center gap-3">
+      <button id="roll-btn" class="btn-gold text-xl px-10 py-4" onclick="rollDice()">🎲 Roll the Dice!</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: DICE OVERLAY ═════════════════ -->
+  <div id="scr-dice" class="screen flex-col items-center justify-center gap-6 text-center p-6"
+    style="position:fixed;inset:0;z-index:40;background:linear-gradient(135deg,#0f0c29ee,#302b63ee);display:none;">
+    <div class="dice-wrap" id="dice-icon">🎲</div>
+    <h2 class="text-3xl font-black" id="dice-label">Rolling…</h2>
+    <div id="dice-result" class="hidden flex-col items-center gap-4">
+      <div class="text-8xl" id="dice-member-avatar"></div>
+      <p class="text-white/60">Next up:</p>
+      <h1 class="text-4xl font-black text-yellow-400" id="dice-member-name"></h1>
+      <button class="btn-gold text-lg mt-2" onclick="beginQuiz()">Begin Quiz →</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: QUIZ ═════════════════════════ -->
+  <div id="scr-quiz" class="screen flex-col gap-5 p-6" style="min-height:100vh;">
+    <!-- Header -->
+    <div class="flex items-center gap-4">
+      <div id="quiz-avatar" class="avatar text-2xl" style="width:64px;height:64px;"></div>
+      <div>
+        <p class="text-white/50 text-sm">Currently: <span id="quiz-member-name"
+            class="text-yellow-400 font-bold"></span></p>
+        <div class="flex items-center gap-2">
+          <span id="quiz-q-progress" class="text-white/60 text-sm"></span>
+          <div class="flex gap-1" id="quiz-progress-dots"></div>
+        </div>
+      </div>
+      <div class="ml-auto text-right">
+        <p class="text-white/40 text-xs">Answered</p>
+        <p id="quiz-answered" class="text-2xl font-black text-yellow-400">0/0</p>
+      </div>
+    </div>
+
+    <!-- Timer bar -->
+    <div class="timer-bar" id="timer-bar-wrap" style="display:none;">
+      <div class="timer-fill" id="timer-fill" style="width:100%;"></div>
+    </div>
+
+    <!-- Question card -->
+    <div class="card p-6 flex-1 flex flex-col gap-5">
+      <div id="quiz-state-waiting" class="flex-col gap-5 flex">
+        <p class="text-white/50 text-sm font-bold uppercase tracking-wide" id="quiz-field-label"></p>
+        <h2 class="text-2xl font-bold leading-snug" id="quiz-question"></h2>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2" id="quiz-options"></div>
+      </div>
+
+      <!-- Bottom controls -->
+      <div class="flex items-center justify-between flex-wrap gap-3 mt-auto pt-4 border-t border-white/10">
+        <div id="quiz-answer-progress" class="text-white/50 text-sm"></div>
+        <div class="flex gap-2">
+          <button class="btn-gold" id="btn-reveal" onclick="revealQuestion()" style="display:none;">Reveal
+            Answer</button>
+          <button class="btn-gold" id="btn-next-q" onclick="nextQuestion()" style="display:none;"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scoreboard sidebar (inline) -->
+    <div id="quiz-scores" class="card p-4 hidden">
+      <h3 class="font-bold mb-2 text-sm">📊 Leaderboard</h3>
+      <div id="quiz-score-list" class="flex flex-col gap-1 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: PROFILE REVEAL ═══════════════ -->
+  <div id="scr-profile" class="screen flex-col items-center justify-start p-6 gap-6" style="min-height:100vh;">
+    <h2 class="text-3xl font-black mt-4">Profile Reveal</h2>
+    <div class="card p-8 flex flex-col items-center gap-5 w-full" style="max-width:500px;">
+      <div id="profile-avatar-big" class="avatar text-5xl" style="width:120px;height:120px;"></div>
+      <h1 id="profile-name" class="text-3xl font-black text-yellow-400"></h1>
+      <div id="profile-details" class="w-full flex flex-col gap-1 text-sm"></div>
+      <div class="w-full border-t border-white/10 pt-4 text-center">
+        <p class="text-white/40 text-sm italic">Truths &amp; Lie round coming up next…</p>
+      </div>
+    </div>
+    <button class="btn-gold text-lg px-8" onclick="goToTruthsLie()">Start Truths &amp; Lie Round →</button>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: TRUTHS & LIE ═════════════════ -->
+  <div id="scr-tl" class="screen flex-col p-6 gap-5" style="min-height:100vh;">
+    <div class="flex items-center gap-4">
+      <div id="tl-avatar" class="avatar text-2xl" style="width:56px;height:56px;"></div>
+      <div>
+        <p class="text-yellow-400 font-black text-xl" id="tl-member-name"></p>
+        <p class="text-white/50 text-sm">Which statement is the <span class="text-red-400 font-bold">LIE</span>?</p>
+      </div>
+      <div class="ml-auto text-right">
+        <p class="text-white/40 text-xs">Voted</p>
+        <p id="tl-voted-count" class="text-2xl font-black text-yellow-400">0/0</p>
+      </div>
+    </div>
+
+    <div id="tl-statements" class="flex flex-col gap-3 flex-1"></div>
+
+    <div class="flex items-center justify-between pt-4 border-t border-white/10">
+      <div id="tl-vote-progress" class="text-white/50 text-sm"></div>
+      <button class="btn-gold" id="btn-reveal-vote" onclick="revealVote()">Reveal the Lie</button>
+    </div>
+
+    <div id="scr-tl-scores" class="card p-4 hidden">
+      <h3 class="font-bold mb-2 text-sm">📊 Leaderboard</h3>
+      <div id="tl-score-list" class="flex flex-col gap-1 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCREEN: END ══════════════════════════ -->
+  <div id="scr-end" class="screen flex-col items-center justify-center p-6 gap-7 text-center" style="min-height:100vh;">
+    <div class="text-7xl">🏆</div>
+    <div>
+      <h1 class="text-4xl font-black text-yellow-400">Game Over!</h1>
+      <p class="text-white/60 mt-1">Final Leaderboard</p>
+    </div>
+    <div id="end-scores" class="card p-6 w-full flex flex-col gap-2" style="max-width:480px;"></div>
+    <div class="flex gap-3">
+      <button class="btn-outline" onclick="resetGame()">↺ Play Again</button>
+      <button class="btn-gold" onclick="location.reload()">✦ New Game</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ SCOREBOARD MODAL ═════════════════════ -->
+  <div id="scoreboard-modal" class="modal-back hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="modal-box" style="max-width:400px;">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-black text-xl">📊 Leaderboard</h3>
+        <button class="btn-outline btn-sm"
+          onclick="document.getElementById('scoreboard-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div id="sb-list" class="flex flex-col gap-1 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ MEMBER MODAL ═════════════════════════ -->
+  <div id="member-modal" class="modal-back hidden" style="z-index:55;">
+    <div class="modal-box">
+      <div class="flex justify-between items-center mb-5">
+        <h3 class="font-black text-xl" id="modal-title">Add Member</h3>
+        <button class="btn-outline btn-sm" onclick="closeMemberModal()">✕</button>
+      </div>
+
+      <form id="member-form" onsubmit="saveMember(event)" class="flex flex-col gap-4">
+        <input type="hidden" id="m-id" />
+
+        <!-- Name + Photo -->
+        <div class="flex gap-3 items-start">
+          <div class="flex-1">
+            <label>Full Name *</label>
+            <input type="text" id="m-name" required placeholder="e.g. Grace Adeyemi" />
+          </div>
+          <div class="flex flex-col items-center gap-1" style="flex-shrink:0;">
+            <div id="m-avatar-preview" class="avatar"
+              style="width:60px;height:60px;background:#374151;font-size:1.5rem;cursor:pointer;"
+              onclick="document.getElementById('m-photo-input').click()">📷</div>
+            <span class="text-white/30 text-xs">Click to upload</span>
+            <input type="file" id="m-photo-input" accept="image/*" class="hidden" onchange="previewPhoto(event)" />
+            <input type="hidden" id="m-photo-data" />
+          </div>
+        </div>
+
+        <!-- Details -->
+        <div class="grid grid-cols-2 gap-3" style="grid-template-columns:1fr 1fr;">
+          <div>
+            <label>Years on the team</label>
+            <input type="number" id="m-years" min="0" max="50" placeholder="e.g. 5" />
+          </div>
+          <div>
+            <label>Department</label>
+            <input type="text" id="m-department" placeholder="e.g. Engineering" />
+          </div>
+          <div>
+            <label>Hometown</label>
+            <input type="text" id="m-hometown" placeholder="e.g. Austin" />
+          </div>
+          <div>
+            <label>Occupation</label>
+            <input type="text" id="m-occupation" placeholder="e.g. Software Engineer" />
+          </div>
+        </div>
+        <div>
+          <label class="mb-1">Occupation Alternatives <span class="text-white/40 font-normal">(optional — believable
+              wrong answers for the quiz)</span></label>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" id="m-occ-alt-1" placeholder="Alt 1" maxlength="80" />
+            <input type="text" id="m-occ-alt-2" placeholder="Alt 2" maxlength="80" />
+            <input type="text" id="m-occ-alt-3" placeholder="Alt 3" maxlength="80" />
+          </div>
+        </div>
+        <div>
+          <label>Year joined the team</label>
+          <input type="number" id="m-joined" min="1950" max="2026" placeholder="e.g. 2015" />
+        </div>
+
+        <!-- Truths -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="mb-0">Truths (min 2)</label>
+            <button type="button" class="btn-outline btn-sm" onclick="addTruth()">+ Add Truth</button>
+          </div>
+          <div id="truths-container" class="flex flex-col gap-2"></div>
+        </div>
+
+        <!-- Lie -->
+        <div>
+          <label>The Lie</label>
+          <input type="text" id="m-lie" required placeholder="One believable false statement…" />
+        </div>
+
+        <div class="flex gap-3 justify-end mt-2">
+          <button type="button" class="btn-outline" onclick="closeMemberModal()">Cancel</button>
+          <button type="submit" class="btn-gold">Save Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="dataset-name-modal" class="modal-back hidden" style="z-index:56;"
+    onclick="if(event.target===this)closeDatasetNameModal(false)">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-black text-xl" id="dataset-name-title">Save List</h3>
+        <button class="btn-outline btn-sm" onclick="closeDatasetNameModal(false)">✕</button>
+      </div>
+      <p id="dataset-name-help" class="text-white/60 text-sm mb-3">Choose a list name.</p>
+      <form onsubmit="submitDatasetNameModal(event)" class="flex flex-col gap-3">
+        <div>
+          <label>List Name</label>
+          <input type="text" id="dataset-name-input" required maxlength="80" placeholder="e.g. Team Retreat" />
+        </div>
+        <div class="flex justify-end gap-2 mt-1">
+          <button type="button" class="btn-outline" onclick="closeDatasetNameModal(false)">Cancel</button>
+          <button type="submit" class="btn-gold" id="dataset-name-confirm">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+  <canvas id="finale-confetti"></canvas>
+
+  <!-- Reconnect overlay -->
+  <div id="reconnect-overlay"
+    style="display:none;position:fixed;inset:0;background:rgba(15,12,41,0.93);z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;">
+    <div style="font-size:3rem;">&#x1F504;</div>
+    <div style="text-align:center;">
+      <p style="font-size:1.4rem;font-weight:900;color:#fff;">Reconnecting…</p>
+      <p style="color:rgba(255,255,255,0.5);margin-top:0.5rem;font-size:0.9rem;">Hang on, restoring your game session…
+      </p>
+    </div>
+  </div>
+  <input id="dataset-import-input" type="file" accept="application/json,.json" class="hidden"
+    onchange="handleDatasetImport(event)" />
+
+  <script>
+    // ──────────────────────────────────── STATE ────────────────────────────────────
+    const socket = io();
+    let roomCode = '', members = [], settings = { timerEnabled: true, timerSeconds: 15, defaultTruthsCount: 2 };
+    let currentMember = null, currentMemberIdx = -1;
+    let questions = [], questionIdx = 0, totalQuestions = 0;
+    let tlStatements = [], currentPlayerCount = 0;
+    let timerInterval = null, timerRemaining = 0;
+    let editingMemberIdx = -1;
+    let datasetNameDialogResolve = null;
+    const DATASET_INDEX_KEY = 'ktt.datasets.index.v1';
+    const DATASET_ITEM_PREFIX = 'ktt.datasets.item.v1.';
+    const AUDIO_PREFS_KEY = 'ktt.host.audio.v1';
+
+    let audioCtx = null;
+    let audioMaster = null;
+    let audioMusicBus = null;
+    let audioSfxBus = null;
+    let musicPulseInterval = null;
+    let diceSoundInterval = null;
+    let lastLeaderboardCueAt = 0;
+    let confettiRaf = null;
+    let confettiParticles = [];
+    let finalePlayed = false;
+
+    let suspenseAudio = null;
+    let suspenseLogicalVol = 0;
+    let suspenseFaderTimer = null;
+    const FILE_SFX = {};
+
+    const audioPrefs = {
+      muted: false,
+      musicEnabled: true,
+      volume: 0.65,
+    };
+
+    // ──────────────────────────────────── SCREENS ──────────────────────────────────
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const el = document.getElementById(id);
+      if (el) el.classList.add('active');
+      // Dice overlay special handling
+      if (id !== 'scr-dice') document.getElementById('scr-dice').style.display = 'none';
+      syncScreenAudio(id);
+    }
+
+    // ──────────────────────────────────── AUDIO ───────────────────────────────────
+    function loadAudioPrefs() {
+      const parsed = parseJsonSafe(localStorage.getItem(AUDIO_PREFS_KEY) || '{}', {});
+      if (parsed && typeof parsed === 'object') {
+        audioPrefs.muted = !!parsed.muted;
+        audioPrefs.musicEnabled = parsed.musicEnabled !== false;
+        const safeVol = Number(parsed.volume);
+        audioPrefs.volume = Number.isFinite(safeVol) ? Math.min(1, Math.max(0, safeVol)) : 0.65;
+      }
+    }
+
+    function saveAudioPrefs() {
+      localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(audioPrefs));
+    }
+
+    function initAudioControls() {
+      const mute = document.getElementById('a-muted');
+      const music = document.getElementById('a-music');
+      const volume = document.getElementById('audio-volume');
+      if (mute) mute.checked = audioPrefs.muted;
+      if (music) music.checked = audioPrefs.musicEnabled;
+      if (volume) volume.value = Math.round(audioPrefs.volume * 100);
+      applyAudioMix();
+    }
+
+    function ensureAudioContext() {
+      if (audioCtx) return true;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      audioCtx = new Ctx();
+      audioMaster = audioCtx.createGain();
+      audioMusicBus = audioCtx.createGain();
+      audioSfxBus = audioCtx.createGain();
+
+      audioMusicBus.connect(audioMaster);
+      audioSfxBus.connect(audioMaster);
+      audioMaster.connect(audioCtx.destination);
+      applyAudioMix();
+      return true;
+    }
+
+    function armAudioUnlock() {
+      const unlock = () => {
+        if (!ensureAudioContext()) return;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => { });
+        }
+      };
+      document.addEventListener('pointerdown', unlock, { passive: true });
+      document.addEventListener('keydown', unlock, { passive: true });
+    }
+
+    function applyAudioMix() {
+      if (audioMaster && audioMusicBus && audioSfxBus) {
+        const masterVolume = audioPrefs.muted ? 0 : audioPrefs.volume;
+        audioMaster.gain.setValueAtTime(masterVolume, audioCtx.currentTime);
+        audioMusicBus.gain.setValueAtTime(audioPrefs.musicEnabled ? 0.25 : 0, audioCtx.currentTime);
+        audioSfxBus.gain.setValueAtTime(0.95, audioCtx.currentTime);
+      }
+      applySuspenseVolume();
+    }
+
+    function toggleAudioMute() {
+      audioPrefs.muted = !!document.getElementById('a-muted')?.checked;
+      if (ensureAudioContext() && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+      if (!audioPrefs.muted && audioPrefs.musicEnabled && suspenseLogicalVol > 0 && suspenseAudio && suspenseAudio.paused) {
+        suspenseAudio.play().catch(() => { });
+      }
+      applyAudioMix();
+      saveAudioPrefs();
+    }
+
+    function toggleAudioMusic() {
+      audioPrefs.musicEnabled = !!document.getElementById('a-music')?.checked;
+      if (ensureAudioContext() && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+      if (audioPrefs.musicEnabled && suspenseLogicalVol > 0 && suspenseAudio && suspenseAudio.paused) {
+        suspenseAudio.play().catch(() => { });
+      }
+      applyAudioMix();
+      saveAudioPrefs();
+    }
+
+    function setAudioVolume(rawValue) {
+      const value = Math.min(100, Math.max(0, Number(rawValue) || 0));
+      audioPrefs.volume = value / 100;
+      if (ensureAudioContext() && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+      if (!audioPrefs.muted && audioPrefs.musicEnabled && suspenseLogicalVol > 0 && suspenseAudio && suspenseAudio.paused) {
+        suspenseAudio.play().catch(() => { });
+      }
+      applyAudioMix();
+      saveAudioPrefs();
+    }
+
+    function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.2, attack = 0.005, release = 0.08, bus = 'sfx', when = 0) {
+      if (!ensureAudioContext() || !audioCtx) return;
+      if (audioCtx.state === 'suspended') return;
+
+      const startAt = audioCtx.currentTime + Math.max(0, when);
+      const endAt = startAt + Math.max(0.02, duration);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const targetBus = bus === 'music' ? audioMusicBus : audioSfxBus;
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(40, frequency), startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), startAt + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(startAt + attack + 0.01, endAt - release));
+      gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
+      osc.connect(gain);
+      gain.connect(targetBus);
+      osc.start(startAt);
+      osc.stop(endAt + 0.01);
+    }
+
+    function playNoise(duration = 0.2, volume = 0.13, filterFreq = 2000, when = 0) {
+      if (!ensureAudioContext() || !audioCtx) return;
+      if (audioCtx.state === 'suspended') return;
+
+      const sampleRate = audioCtx.sampleRate;
+      const frameCount = Math.max(1, Math.floor(sampleRate * duration));
+      const buffer = audioCtx.createBuffer(1, frameCount, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / frameCount);
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(filterFreq, audioCtx.currentTime + when);
+
+      const gain = audioCtx.createGain();
+      const startAt = audioCtx.currentTime + Math.max(0, when);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), startAt + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioSfxBus);
+      source.start(startAt);
+      source.stop(startAt + duration + 0.02);
+    }
+
+    function playCountdownTick(isUrgent) {
+      const base = isUrgent ? 980 : 720;
+      playTone(base, 0.08, 'square', isUrgent ? 0.16 : 0.12);
+      if (isUrgent) playTone(base * 1.38, 0.06, 'triangle', 0.08, 0.002, 0.05, 'sfx', 0.03);
+    }
+
+    function playTimeUpCue() {
+      playTone(190, 0.2, 'sawtooth', 0.14);
+      playTone(140, 0.25, 'triangle', 0.12, 0.003, 0.2, 'sfx', 0.08);
+    }
+
+    function playRevealSwish() {
+      playNoise(0.16, 0.09, 1200);
+      playTone(380, 0.16, 'sine', 0.11);
+      playTone(760, 0.18, 'triangle', 0.08, 0.003, 0.08, 'sfx', 0.06);
+    }
+
+    function playRevealHit() {
+      playTone(310, 0.16, 'sawtooth', 0.14);
+      playTone(620, 0.18, 'square', 0.08, 0.002, 0.1, 'sfx', 0.03);
+    }
+
+    function playLeaderboardRise() {
+      const now = Date.now();
+      if (now - lastLeaderboardCueAt < 900) return;
+      lastLeaderboardCueAt = now;
+      [360, 430, 520].forEach((f, i) => playTone(f, 0.14, 'triangle', 0.1, 0.002, 0.08, 'sfx', i * 0.07));
+    }
+
+    function playDiceStart() {
+      stopDiceSound();
+      if (!ensureAudioContext() || !audioCtx || audioCtx.state === 'suspended') return;
+      diceSoundInterval = setInterval(() => {
+        const f = 140 + Math.random() * 220;
+        playTone(f, 0.06, 'square', 0.05);
+      }, 75);
+    }
+
+    function stopDiceSound() {
+      if (diceSoundInterval) {
+        clearInterval(diceSoundInterval);
+        diceSoundInterval = null;
+      }
+    }
+
+    function playDiceSelected() {
+      playTone(360, 0.14, 'triangle', 0.12);
+      playTone(540, 0.16, 'sawtooth', 0.1, 0.003, 0.1, 'sfx', 0.04);
+      playTone(760, 0.2, 'square', 0.08, 0.003, 0.11, 'sfx', 0.08);
+    }
+
+    function playFinalFanfare() {
+      stopSuspenseLoop(true);
+      playFileSfx('victory_fanfare', 0.95);
+    }
+
+    function playApplause(durationMs = 2200) {
+      const bursts = Math.max(4, Math.floor(durationMs / 180));
+      for (let i = 0; i < bursts; i++) {
+        const t = i * 0.18;
+        playNoise(0.11 + Math.random() * 0.07, 0.08 + Math.random() * 0.06, 1800 + Math.random() * 1200, t);
+      }
+    }
+
+    // ── File-based suspense loop ──────────────────────────────────────────────────
+    function initFileAudio() {
+      suspenseAudio = new Audio('/audio/suspense_loop.mp3');
+      suspenseAudio.loop = true;
+      suspenseAudio.volume = 0;
+      ['countdown_tick', 'time_up_buzzer', 'victory_fanfare'].forEach(function (key) {
+        var a = new Audio('/audio/' + key + '.mp3');
+        a.preload = 'auto';
+        FILE_SFX[key] = a;
+      });
+    }
+
+    function calcSuspenseVol(logical) {
+      if (audioPrefs.muted || !audioPrefs.musicEnabled) return 0;
+      return Math.min(1, logical * audioPrefs.volume);
+    }
+
+    function applySuspenseVolume() {
+      if (!suspenseAudio) return;
+      var target = calcSuspenseVol(suspenseLogicalVol);
+      clearInterval(suspenseFaderTimer);
+      suspenseFaderTimer = null;
+      var start = suspenseAudio.volume;
+      var diff = target - start;
+      if (Math.abs(diff) < 0.005) {
+        suspenseAudio.volume = target;
+        if (target === 0 && !suspenseAudio.paused) suspenseAudio.pause();
+        return;
+      }
+      var steps = 15;
+      var step = 0;
+      suspenseFaderTimer = setInterval(function () {
+        step++;
+        suspenseAudio.volume = Math.min(1, Math.max(0, start + diff * (step / steps)));
+        if (step >= steps) {
+          clearInterval(suspenseFaderTimer);
+          suspenseFaderTimer = null;
+          if (target < 0.01 && !suspenseAudio.paused) suspenseAudio.pause();
+        }
+      }, 20);
+    }
+
+    function startSuspenseLoop(logical) {
+      suspenseLogicalVol = logical;
+      if (!suspenseAudio) return;
+      if (calcSuspenseVol(logical) > 0 && suspenseAudio.paused) {
+        suspenseAudio.play().catch(function () { });
+      }
+      applySuspenseVolume();
+    }
+
+    function stopSuspenseLoop(instant) {
+      suspenseLogicalVol = 0;
+      if (!suspenseAudio) return;
+      if (instant) {
+        clearInterval(suspenseFaderTimer);
+        suspenseFaderTimer = null;
+        suspenseAudio.volume = 0;
+        suspenseAudio.pause();
+        return;
+      }
+      applySuspenseVolume();
+    }
+
+    // Legacy stubs kept so existing call-sites don't break
+    function stopSuspenseMusic() { stopSuspenseLoop(); }
+    function startSuspenseMusic() { startSuspenseLoop(suspenseLogicalVol || 0.5); }
+
+    function playFileSfx(key, volumeMult) {
+      var src = FILE_SFX[key];
+      if (!src || audioPrefs.muted) return;
+      try {
+        var clone = src.cloneNode();
+        clone.volume = Math.min(1, Math.max(0, audioPrefs.volume * (volumeMult || 1)));
+        clone.play().catch(function () { });
+      } catch (_) { }
+    }
+
+    function syncScreenAudio(screenId) {
+      if (screenId === 'scr-setup' || screenId === 'scr-board') {
+        startSuspenseLoop(0.85);
+      } else if (screenId === 'scr-dice' || screenId === 'scr-quiz' || screenId === 'scr-profile' || screenId === 'scr-tl') {
+        startSuspenseLoop(0.08);
+      } else {
+        stopSuspenseLoop();
+      }
+    }
+
+    // ──────────────────────────────────── CONFETTI ───────────────────────────────
+    function stopConfetti() {
+      if (confettiRaf) {
+        cancelAnimationFrame(confettiRaf);
+        confettiRaf = null;
+      }
+      const canvas = document.getElementById('finale-confetti');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.style.display = 'none';
+      }
+      confettiParticles = [];
+    }
+
+    function launchFinaleConfetti(durationMs = 14000) {
+      const canvas = document.getElementById('finale-confetti');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      stopConfetti();
+      canvas.style.display = 'block';
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#f59e0b', '#f43f5e', '#3b82f6', '#22c55e', '#facc15', '#ffffff'];
+      const total = 180;
+      confettiParticles = Array.from({ length: total }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.5,
+        vx: -2 + Math.random() * 4,
+        vy: 3 + Math.random() * 5,
+        size: 5 + Math.random() * 7,
+        angle: Math.random() * Math.PI * 2,
+        spin: -0.2 + Math.random() * 0.4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      }));
+
+      const gravity = 0.08;
+      const start = performance.now();
+      const frame = now => {
+        const elapsed = now - start;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        confettiParticles.forEach(p => {
+          p.vy += gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.angle += p.spin;
+          if (p.y > canvas.height + 20) {
+            p.y = -20;
+            p.x = Math.random() * canvas.width;
+            p.vy = 2 + Math.random() * 4;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+
+        if (elapsed < durationMs) {
+          confettiRaf = requestAnimationFrame(frame);
+        } else {
+          stopConfetti();
+        }
+      };
+
+      confettiRaf = requestAnimationFrame(frame);
+    }
+
+    // ──────────────────────────────────── ROOM ────────────────────────────────────
+    const baseUrl = `${location.protocol}//${location.hostname}${location.port ? ':' + location.port : ''}`;
+    document.getElementById('base-url').textContent = baseUrl;
+
+    // ─── Host reconnect ────────────────────────────────────────────────────────
+    let hostRejoinPending = false;
+    (function initHostRejoin() {
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('ktt.hostRoom') || 'null');
+        if (stored && stored.code) {
+          hostRejoinPending = true;
+          document.getElementById('reconnect-overlay').style.display = 'flex';
+        }
+      } catch (_) { }
+    })();
+
+    function restoreHostScreen(snap) {
+      const { state, members: m, settings: s, playedMembers, players, joinUrl, qrDataUrl } = snap;
+      if (m) members = m;
+      if (s) settings = s;
+      currentPlayerCount = (players || []).length;
+      document.getElementById('room-code-badge').textContent = roomCode;
+      document.getElementById('board-room-code').textContent = roomCode;
+      if (joinUrl) document.getElementById('join-url-display').textContent = joinUrl;
+      if (qrDataUrl) {
+        const qr = document.getElementById('qr-img');
+        qr.src = qrDataUrl;
+        qr.style.display = 'block';
+      }
+      if (state === 'lobby') {
+        renderMemberList();
+        syncMembers();
+        showScreen('scr-setup');
+      } else if (state === 'board' || state === 'quiz' || state === 'truths-lie') {
+        buildMemberGrid(playedMembers || []);
+        updateBoardRemaining(playedMembers || []);
+        document.getElementById('roll-btn').disabled = false;
+        renderScorelist(players || [], 'sb-list');
+        showScreen('scr-board');
+        if (state !== 'board') toast('Reconnected — continue from the board.', 'success');
+      } else if (state === 'end') {
+        renderScorelist(players || [], 'end-scores');
+        showScreen('scr-end');
+      } else {
+        showScreen('scr-create');
+      }
+    }
+
+    socket.on('connect', () => {
+      if (!hostRejoinPending) return;
+      const stored = (() => { try { return JSON.parse(sessionStorage.getItem('ktt.hostRoom') || 'null'); } catch (_) { return null; } })();
+      if (!stored || !stored.code) {
+        hostRejoinPending = false;
+        document.getElementById('reconnect-overlay').style.display = 'none';
+        return;
+      }
+      socket.emit('rejoin-host', { code: stored.code }, resp => {
+        hostRejoinPending = false;
+        document.getElementById('reconnect-overlay').style.display = 'none';
+        if (resp.error) {
+          sessionStorage.removeItem('ktt.hostRoom');
+          toast('Session expired. Start a new game.', 'error');
+          showScreen('scr-create');
+          return;
+        }
+        roomCode = resp.code;
+        members = resp.members || [];
+        settings = resp.settings || settings;
+        toast('Reconnected! 📶', 'success');
+        restoreHostScreen(resp);
+      });
+    });
+
+    socket.on('disconnect', () => {
+      if (roomCode) {
+        hostRejoinPending = true;
+        document.getElementById('reconnect-overlay').style.display = 'flex';
+      }
+    });
+
+    function createRoom() {
+      if (ensureAudioContext() && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+      socket.emit('create-room', ({ code, joinUrl, qrDataUrl }) => {
+        roomCode = code;
+        sessionStorage.setItem('ktt.hostRoom', JSON.stringify({ code }));
+        document.getElementById('room-code-badge').textContent = code;
+        document.getElementById('board-room-code').textContent = code;
+        document.getElementById('join-url-display').textContent = joinUrl;
+        if (qrDataUrl) {
+          const qr = document.getElementById('qr-img');
+          qr.src = qrDataUrl;
+          qr.style.display = 'block';
+        }
+        showScreen('scr-setup');
+      });
+    }
+
+    // ─────────────────────────────── DATASET LIBRARY ───────────────────────────
+    function parseJsonSafe(raw, fallback) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        return fallback;
+      }
+    }
+    function deepCopy(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+    function getDatasetIndex() {
+      const parsed = parseJsonSafe(localStorage.getItem(DATASET_INDEX_KEY) || '[]', []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+    function setDatasetIndex(index) {
+      localStorage.setItem(DATASET_INDEX_KEY, JSON.stringify(index));
+    }
+    function datasetStorageKey(id) {
+      return `${DATASET_ITEM_PREFIX}${id}`;
+    }
+    function createDatasetId() {
+      return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    function normalizeText(value) {
+      return String(value == null ? '' : value).trim();
+    }
+    function openDatasetNameModal(title, defaultValue = '', confirmLabel = 'Save', helpText = 'Choose a list name.') {
+      const modal = document.getElementById('dataset-name-modal');
+      const titleEl = document.getElementById('dataset-name-title');
+      const helpEl = document.getElementById('dataset-name-help');
+      const input = document.getElementById('dataset-name-input');
+      const confirmBtn = document.getElementById('dataset-name-confirm');
+      if (!modal || !titleEl || !helpEl || !input || !confirmBtn) {
+        return Promise.resolve(null);
+      }
+
+      titleEl.textContent = title;
+      helpEl.textContent = helpText;
+      confirmBtn.textContent = confirmLabel;
+      input.value = defaultValue;
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 0);
+
+      return new Promise(resolve => {
+        datasetNameDialogResolve = resolve;
+      });
+    }
+    function closeDatasetNameModal(confirmed) {
+      const modal = document.getElementById('dataset-name-modal');
+      const input = document.getElementById('dataset-name-input');
+      if (modal) modal.classList.add('hidden');
+      const resolve = datasetNameDialogResolve;
+      datasetNameDialogResolve = null;
+      if (!resolve) return;
+      resolve(confirmed ? (input ? input.value : '') : null);
+    }
+    function submitDatasetNameModal(event) {
+      event.preventDefault();
+      closeDatasetNameModal(true);
+    }
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const modal = document.getElementById('dataset-name-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        closeDatasetNameModal(false);
+      }
+    });
+    function resolveUniqueDatasetName(baseName, index, ignoreId = null) {
+      const fallback = 'Saved List';
+      const base = normalizeText(baseName) || fallback;
+      const existing = new Set(index.filter(i => i.id !== ignoreId).map(i => i.name.toLowerCase()));
+      if (!existing.has(base.toLowerCase())) return base;
+      let i = 2;
+      while (existing.has(`${base} (${i})`.toLowerCase())) i++;
+      return `${base} (${i})`;
+    }
+    function normalizeMember(member, rowNum) {
+      if (!member || typeof member !== 'object') {
+        return { error: `Row ${rowNum}: member must be an object.` };
+      }
+      const name = normalizeText(member.name);
+      if (!name) return { error: `Row ${rowNum}: name is required.` };
+
+      if (!Array.isArray(member.truths) || member.truths.length < 2) {
+        return { error: `Row ${rowNum}: truths must contain at least 2 entries.` };
+      }
+      const truths = member.truths.map((t, idx) => {
+        const text = normalizeText(t);
+        if (!text) {
+          throw new Error(`Row ${rowNum}: truth ${idx + 1} is empty.`);
+        }
+        return text;
+      });
+
+      const lie = normalizeText(member.lie);
+      if (!lie) return { error: `Row ${rowNum}: lie is required.` };
+
+      const details = (member.details && typeof member.details === 'object') ? member.details : {};
+      const photo = member.photo == null ? null : String(member.photo);
+      return {
+        value: {
+          name,
+          photo,
+          details: {
+            yearsOnTeam: normalizeText(details.yearsOnTeam),
+            department: normalizeText(details.department),
+            hometown: normalizeText(details.hometown),
+            occupation: normalizeText(details.occupation),
+            joinedYear: normalizeText(details.joinedYear),
+          },
+          occupationAlts: Array.isArray(member.occupationAlts)
+            ? member.occupationAlts.map(a => normalizeText(a)).filter(Boolean).slice(0, 3)
+            : [],
+          truths,
+          lie,
+        }
+      };
+    }
+    function validateAndNormalizeMembers(rawMembers) {
+      if (!Array.isArray(rawMembers)) {
+        return { ok: false, errors: ['Import must be a JSON array of members.'] };
+      }
+      if (!rawMembers.length) {
+        return { ok: false, errors: ['Import file is empty.'] };
+      }
+
+      const normalized = [];
+      const errors = [];
+      for (let i = 0; i < rawMembers.length; i++) {
+        try {
+          const result = normalizeMember(rawMembers[i], i + 1);
+          if (result.error) {
+            errors.push(result.error);
+          } else {
+            normalized.push(result.value);
+          }
+        } catch (err) {
+          errors.push(err.message || `Row ${i + 1}: invalid value.`);
+        }
+      }
+      if (errors.length) {
+        return { ok: false, errors };
+      }
+      return { ok: true, members: normalized };
+    }
+    function upsertDataset(datasetId, datasetName, memberList, source = 'manual') {
+      const now = new Date().toISOString();
+      const index = getDatasetIndex();
+      const id = datasetId || createDatasetId();
+      const name = resolveUniqueDatasetName(datasetName, index, datasetId || null);
+      const key = datasetStorageKey(id);
+      const normalizedResult = validateAndNormalizeMembers(memberList);
+      if (!normalizedResult.ok) {
+        return { ok: false, errors: normalizedResult.errors };
+      }
+
+      try {
+        localStorage.setItem(key, JSON.stringify(normalizedResult.members));
+        const existingIdx = index.findIndex(item => item.id === id);
+        const meta = {
+          id,
+          name,
+          key,
+          source,
+          count: normalizedResult.members.length,
+          createdAt: existingIdx >= 0 ? index[existingIdx].createdAt : now,
+          updatedAt: now,
+        };
+        if (existingIdx >= 0) {
+          index[existingIdx] = meta;
+        } else {
+          index.push(meta);
+        }
+        setDatasetIndex(index);
+        refreshDatasetSelect(id);
+        return { ok: true, id, name, count: normalizedResult.members.length };
+      } catch (_) {
+        return { ok: false, errors: ['Unable to save list. Browser storage may be full.'] };
+      }
+    }
+    function getSelectedDatasetMeta() {
+      const sel = document.getElementById('dataset-select');
+      if (!sel) return null;
+      const id = sel.value;
+      return getDatasetIndex().find(item => item.id === id) || null;
+    }
+    function updateDatasetMetaLabel() {
+      const label = document.getElementById('dataset-meta');
+      if (!label) return;
+      const index = getDatasetIndex();
+      if (!index.length) {
+        label.textContent = 'No saved lists yet.';
+        return;
+      }
+      const meta = getSelectedDatasetMeta() || index[0];
+      const updated = new Date(meta.updatedAt).toLocaleString();
+      label.textContent = `${meta.count} member${meta.count === 1 ? '' : 's'} • ${meta.source} • Updated ${updated}`;
+    }
+    function refreshDatasetSelect(preferredId = null) {
+      const sel = document.getElementById('dataset-select');
+      if (!sel) return;
+      const index = getDatasetIndex();
+      if (!index.length) {
+        sel.innerHTML = '<option value="">No saved lists</option>';
+        sel.value = '';
+        updateDatasetMetaLabel();
+        return;
+      }
+
+      sel.innerHTML = index
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(item => `<option value="${escAttr(item.id)}">${esc(item.name)}</option>`)
+        .join('');
+
+      const selectedId = preferredId && index.some(item => item.id === preferredId)
+        ? preferredId
+        : (index[0]?.id || '');
+      sel.value = selectedId;
+      updateDatasetMetaLabel();
+    }
+    async function saveCurrentMembersDataset() {
+      if (!members.length) {
+        toast('Add at least one member before saving.', 'error');
+        return;
+      }
+      const entered = await openDatasetNameModal('Save Member List', 'My Team', 'Save', 'Choose a name for the current members.');
+      if (entered === null) return;
+      const desired = normalizeText(entered);
+      if (!desired) {
+        toast('Please enter a valid list name.', 'error');
+        return;
+      }
+
+      const result = upsertDataset(null, desired, deepCopy(members), 'manual');
+      if (!result.ok) {
+        toast(result.errors[0] || 'Could not save list.', 'error');
+        return;
+      }
+      const renamed = result.name !== desired ? ` Saved as "${result.name}".` : '';
+      toast(`List saved.${renamed}`, 'success');
+    }
+    function loadSelectedDataset() {
+      const meta = getSelectedDatasetMeta();
+      if (!meta) {
+        toast('Select a saved list first.', 'error');
+        return;
+      }
+      const raw = localStorage.getItem(meta.key);
+      const parsed = parseJsonSafe(raw || 'null', null);
+      const result = validateAndNormalizeMembers(parsed);
+      if (!result.ok) {
+        toast(result.errors[0] || 'Saved list is invalid.', 'error');
+        return;
+      }
+
+      members = result.members;
+      syncMembers();
+      renderMemberList();
+      toast(`Loaded "${meta.name}".`, 'success');
+    }
+    async function renameSelectedDataset() {
+      const meta = getSelectedDatasetMeta();
+      if (!meta) {
+        toast('Select a saved list first.', 'error');
+        return;
+      }
+      const entered = await openDatasetNameModal('Rename List', meta.name, 'Rename', 'Enter a new name for this saved list.');
+      if (entered === null) return;
+      const desired = normalizeText(entered);
+      if (!desired) {
+        toast('Please enter a valid list name.', 'error');
+        return;
+      }
+
+      const index = getDatasetIndex();
+      const i = index.findIndex(item => item.id === meta.id);
+      if (i < 0) {
+        toast('List was not found.', 'error');
+        refreshDatasetSelect();
+        return;
+      }
+      index[i].name = resolveUniqueDatasetName(desired, index, meta.id);
+      index[i].updatedAt = new Date().toISOString();
+      setDatasetIndex(index);
+      refreshDatasetSelect(meta.id);
+      toast(`Renamed to "${index[i].name}".`, 'success');
+    }
+    function exportSelectedDataset() {
+      const meta = getSelectedDatasetMeta();
+      if (!meta) {
+        toast('Select a saved list first.', 'error');
+        return;
+      }
+      const raw = localStorage.getItem(meta.key);
+      const parsed = parseJsonSafe(raw || 'null', null);
+      const result = validateAndNormalizeMembers(parsed);
+      if (!result.ok) {
+        toast(result.errors[0] || 'Saved list is invalid.', 'error');
+        return;
+      }
+
+      const json = JSON.stringify(result.members, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const safeName = meta.name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'member-list';
+      const fileName = `${safeName}.json`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`Exported "${meta.name}" as ${fileName}.`, 'success');
+    }
+    function deleteSelectedDataset() {
+      const meta = getSelectedDatasetMeta();
+      if (!meta) {
+        toast('Select a saved list first.', 'error');
+        return;
+      }
+      if (!confirm(`Delete "${meta.name}"?`)) return;
+
+      localStorage.removeItem(meta.key);
+      const next = getDatasetIndex().filter(item => item.id !== meta.id);
+      setDatasetIndex(next);
+      refreshDatasetSelect();
+      toast('List deleted.', 'success');
+    }
+    function triggerJsonImport() {
+      const input = document.getElementById('dataset-import-input');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    }
+    function deriveDefaultImportName(fileName) {
+      const base = String(fileName || '').replace(/\.json$/i, '').trim();
+      return base || 'Imported List';
+    }
+    async function handleDatasetImport(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const content = await file.text();
+        const parsed = parseJsonSafe(content, null);
+        if (!parsed) {
+          toast('Invalid JSON file.', 'error');
+          return;
+        }
+
+        const candidateMembers = Array.isArray(parsed)
+          ? parsed
+          : (parsed && Array.isArray(parsed.members) ? parsed.members : null);
+        const validation = validateAndNormalizeMembers(candidateMembers);
+        if (!validation.ok) {
+          const preview = validation.errors.slice(0, 3).join(' | ');
+          toast(`Import failed: ${preview}`, 'error');
+          return;
+        }
+
+        const entered = await openDatasetNameModal(
+          'Name Imported List',
+          deriveDefaultImportName(file.name),
+          'Save Import',
+          'Imported data is valid. Choose a name before saving it locally.'
+        );
+        if (entered === null) return;
+        const desired = normalizeText(entered);
+        if (!desired) {
+          toast('Please enter a valid list name.', 'error');
+          return;
+        }
+
+        const result = upsertDataset(null, desired, validation.members, 'import');
+        if (!result.ok) {
+          toast(result.errors[0] || 'Import failed while saving.', 'error');
+          return;
+        }
+
+        members = validation.members;
+        syncMembers();
+        renderMemberList();
+        const renamed = result.name !== desired ? ` Saved as "${result.name}".` : '';
+        toast(`Imported ${validation.members.length} members.${renamed}`, 'success');
+      } catch (_) {
+        toast('Could not read the selected file.', 'error');
+      }
+    }
+
+    // ──────────────────────────────────── TABS ────────────────────────────────────
+    function switchTab(tab) {
+      document.getElementById('tab-members').classList.toggle('hidden', tab !== 'members');
+      document.getElementById('tab-settings').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('tab-members').style.display = tab === 'members' ? 'block' : 'none';
+      document.getElementById('tab-settings').style.display = tab === 'settings' ? 'flex' : 'none';
+      document.getElementById('tab-members-btn').classList.toggle('active', tab === 'members');
+      document.getElementById('tab-settings-btn').classList.toggle('active', tab === 'settings');
+    }
+    // Init tab states
+    document.getElementById('tab-settings').style.display = 'none';
+
+    // ──────────────────────────────────── SETTINGS ────────────────────────────────
+    function saveSettings() {
+      settings.timerEnabled = document.getElementById('s-timer').checked;
+      settings.timerSeconds = parseInt(document.getElementById('s-timer')?.dataset?.val) || 15;
+      settings.defaultTruthsCount = parseInt(document.getElementById('s-truths').value) || 2;
+      socket.emit('update-settings', { settings });
+    }
+    function toggleTimer() {
+      const checked = document.getElementById('s-timer').checked;
+      document.getElementById('toggle-track').style.background = checked ? '#f59e0b' : '#4b5563';
+      document.getElementById('toggle-track').style.paddingLeft = checked ? '20px' : '0';
+      document.getElementById('timer-settings').style.display = checked ? 'block' : 'none';
+      settings.timerEnabled = checked;
+      socket.emit('update-settings', { settings });
+    }
+    function pickTimer(val) {
+      document.querySelectorAll('.timer-pick').forEach(b => b.classList.remove('active-timer', 'border-yellow-400', 'text-yellow-400'));
+      const picked = document.querySelector(`[data-val="${val}"]`);
+      if (picked) { picked.classList.add('active-timer', 'border-yellow-400', 'text-yellow-400'); }
+      settings.timerSeconds = val;
+      socket.emit('update-settings', { settings });
+    }
+    // Style active timer button
+    document.querySelectorAll('.timer-pick').forEach(b => {
+      if (b.dataset.val == '15') b.classList.add('border-yellow-400', 'text-yellow-400');
+    });
+    // Fix toggle track color on load
+    document.getElementById('toggle-track').style.background = '#f59e0b';
+
+    loadAudioPrefs();
+    initAudioControls();
+    armAudioUnlock();
+    initFileAudio();
+
+    // ──────────────────────────────────── MEMBER MODAL ───────────────────────────
+    let truthCount = 2;
+    function addTruth() {
+      truthCount++;
+      renderTruthFields();
+    }
+    function renderTruthFields(values = []) {
+      const c = document.getElementById('truths-container');
+      c.innerHTML = '';
+      const count = Math.max(truthCount, values.length, 2);
+      for (let i = 0; i < count; i++) {
+        const row = document.createElement('div');
+        row.className = 'flex gap-2 items-center';
+        row.innerHTML = `
+      <span class="text-white/40 text-sm w-5 flex-shrink-0">${i + 1}.</span>
+      <input type="text" class="truth-input" placeholder="A true statement…" value="${escAttr(values[i] || '')}"/>
+      ${count > 2 ? `<button type="button" onclick="removeTruth(${i})" class="btn-danger" style="flex-shrink:0;">✕</button>` : ''}
+    `;
+        c.appendChild(row);
+      }
+    }
+    function removeTruth(idx) {
+      const inputs = [...document.querySelectorAll('.truth-input')];
+      const vals = inputs.map(i => i.value);
+      vals.splice(idx, 1);
+      truthCount = Math.max(2, vals.length);
+      renderTruthFields(vals);
+    }
+    function openMemberModal(idx = -1) {
+      editingMemberIdx = idx;
+      truthCount = settings.defaultTruthsCount || 2;
+      document.getElementById('modal-title').textContent = idx === -1 ? 'Add Member' : 'Edit Member';
+      document.getElementById('member-modal').classList.remove('hidden');
+      const m = idx >= 0 ? members[idx] : null;
+      document.getElementById('m-id').value = idx;
+      document.getElementById('m-name').value = m ? m.name : '';
+      document.getElementById('m-years').value = m ? (m.details.yearsOnTeam || '') : '';
+      document.getElementById('m-department').value = m ? (m.details.department || '') : '';
+      document.getElementById('m-hometown').value = m ? (m.details.hometown || '') : '';
+      document.getElementById('m-occupation').value = m ? (m.details.occupation || '') : '';
+      const alts = m && Array.isArray(m.occupationAlts) ? m.occupationAlts : [];
+      document.getElementById('m-occ-alt-1').value = alts[0] || '';
+      document.getElementById('m-occ-alt-2').value = alts[1] || '';
+      document.getElementById('m-occ-alt-3').value = alts[2] || '';
+      document.getElementById('m-joined').value = m ? (m.details.joinedYear || '') : '';
+      document.getElementById('m-lie').value = m ? (m.lie || '') : '';
+      document.getElementById('m-photo-data').value = m ? (m.photo || '') : '';
+      // Avatar preview
+      const av = document.getElementById('m-avatar-preview');
+      if (m && m.photo) {
+        av.innerHTML = `<img src="${m.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>`;
+      } else {
+        av.textContent = m ? getInitials(m.name) : '📷';
+        av.style.background = m ? memberColor(m.name) : '#374151';
+      }
+      const truthVals = m ? (m.truths || []) : [];
+      if (m) truthCount = Math.max(2, truthVals.length);
+      renderTruthFields(truthVals);
+      document.getElementById('m-name').focus();
+    }
+    function closeMemberModal() {
+      document.getElementById('member-modal').classList.add('hidden');
+    }
+    function previewPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { toast('Photo must be under 2MB', 'error'); return; }
+      const reader = new FileReader();
+      reader.onload = e => {
+        // Resize to max 200x200
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const max = 200;
+          const scale = Math.min(max / img.width, max / img.height, 1);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          document.getElementById('m-photo-data').value = dataUrl;
+          const av = document.getElementById('m-avatar-preview');
+          av.innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+    function saveMember(e) {
+      e.preventDefault();
+      const name = document.getElementById('m-name').value.trim();
+      if (!name) return;
+      const truths = [...document.querySelectorAll('.truth-input')].map(i => i.value.trim()).filter(Boolean);
+      if (truths.length < 2) { toast('Need at least 2 truths', 'error'); return; }
+      const lie = document.getElementById('m-lie').value.trim();
+      if (!lie) { toast('Please enter the lie', 'error'); return; }
+
+      const member = {
+        name,
+        photo: document.getElementById('m-photo-data').value || null,
+        details: {
+          yearsOnTeam: document.getElementById('m-years').value.trim(),
+          department: document.getElementById('m-department').value.trim(),
+          hometown: document.getElementById('m-hometown').value.trim(),
+          occupation: document.getElementById('m-occupation').value.trim(),
+          joinedYear: document.getElementById('m-joined').value.trim(),
+        },
+        occupationAlts: [
+          document.getElementById('m-occ-alt-1').value.trim(),
+          document.getElementById('m-occ-alt-2').value.trim(),
+          document.getElementById('m-occ-alt-3').value.trim(),
+        ].filter(Boolean),
+        truths,
+        lie,
+      };
+
+      if (editingMemberIdx >= 0) {
+        members[editingMemberIdx] = member;
+      } else {
+        members.push(member);
+      }
+      syncMembers();
+      renderMemberList();
+      closeMemberModal();
+      toast(editingMemberIdx >= 0 ? 'Member updated!' : 'Member added!', 'success');
+    }
+    function deleteMember(idx) {
+      if (!confirm(`Remove ${members[idx].name}?`)) return;
+      members.splice(idx, 1);
+      syncMembers();
+      renderMemberList();
+    }
+    function syncMembers() { socket.emit('update-members', { members }); }
+
+    function renderMemberList() {
+      const list = document.getElementById('member-list');
+      if (!members.length) {
+        list.innerHTML = '<p class="text-white/40 text-sm text-center py-6">No members yet. Add your team!</p>';
+        return;
+      }
+      list.innerHTML = members.map((m, i) => `
+    <div class="member-chip">
+      <div class="avatar" style="width:40px;height:40px;background:${memberColor(m.name)};font-size:.9rem;flex-shrink:0;">
+        ${m.photo ? `<img src="${m.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>` : getInitials(m.name)}
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-sm truncate">${esc(m.name)}</p>
+        <p class="text-white/40 text-xs">${m.truths.length} truths</p>
+      </div>
+      <div class="flex gap-1">
+        <button class="btn-outline btn-sm" onclick="openMemberModal(${i})">✏</button>
+        <button class="btn-danger" onclick="deleteMember(${i})">✕</button>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    // ──────────────────────────────────── SAMPLE DATA ────────────────────────────
+    function loadSampleData() {
+      if (members.length && !confirm('Replace existing members with sample data?')) return;
+      members = [
+        { name: 'Grace Adeyemi', photo: null, details: { yearsOnTeam: '7', department: 'Operations', occupation: 'Nurse', hometown: 'Austin', joinedYear: '2016' }, truths: ['I once cooked jollof for 200 people.', 'I have a twin sister.'], lie: 'I speak five languages fluently.' },
+        { name: 'David Okonkwo', photo: null, details: { yearsOnTeam: '4', department: 'Engineering', occupation: 'Software Developer', hometown: 'Denver', joinedYear: '2019' }, truths: ['I play the guitar.', 'I have visited 12 countries.'], lie: 'I won a national chess tournament.' },
+        { name: 'Esther Mensah', photo: null, details: { yearsOnTeam: '6', department: 'Education', occupation: 'Teacher', hometown: 'Portland', joinedYear: '2017' }, truths: ['I used to be a professional dancer.', 'I make my own natural hair products.'], lie: 'I grew up in London.' },
+      ];
+      syncMembers();
+      renderMemberList();
+      toast('Sample data loaded!', 'success');
+    }
+
+    // ──────────────────────────────────── START GAME ──────────────────────────────
+    function startGame() {
+      if (members.length < 2) {
+        document.getElementById('start-warning').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('start-warning').classList.add('hidden');
+      // Force push latest members + settings
+      socket.emit('update-members', { members });
+      socket.emit('update-settings', { settings });
+      socket.emit('start-game');
+    }
+
+    // ──────────────────────────────────── GAME BOARD ─────────────────────────────
+    function buildMemberGrid(playedList = []) {
+      const grid = document.getElementById('member-grid');
+      grid.innerHTML = members.map((m, i) => {
+        const done = playedList.includes(i);
+        return `
+      <div class="member-tile ${done ? 'done' : ''}" id="tile-${i}">
+        <div class="avatar mx-auto mb-2" style="width:60px;height:60px;background:${memberColor(m.name)};font-size:1.2rem;">
+          ${m.photo ? `<img src="${m.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>` : getInitials(m.name)}
+        </div>
+        <p class="text-sm font-semibold leading-tight">${esc(m.name)}</p>
+        ${done ? '<p class="text-xs mt-1 text-green-400">✓ Done</p>' : ''}
+      </div>
+    `;
+      }).join('');
+    }
+    function updateBoardRemaining(played) {
+      const rem = members.length - played.length;
+      document.getElementById('board-remaining').textContent = `${rem} member${rem !== 1 ? 's' : ''} remaining`;
+      document.getElementById('board-room-code').textContent = roomCode;
+    }
+
+    // ──────────────────────────────────── DICE ROLL ───────────────────────────────
+    let diceAnimInterval = null;
+    function rollDice() {
+      if (ensureAudioContext() && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+      document.getElementById('roll-btn').disabled = true;
+      // Show dice overlay
+      const overlay = document.getElementById('scr-dice');
+      overlay.style.display = 'flex';
+      overlay.style.flexDirection = 'column';
+      document.getElementById('dice-label').textContent = 'Rolling…';
+      document.getElementById('dice-result').classList.add('hidden');
+      const icon = document.getElementById('dice-icon');
+      const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+      icon.classList.add('spinning');
+      playDiceStart();
+      let t = 0;
+      diceAnimInterval = setInterval(() => {
+        icon.textContent = faces[Math.floor(Math.random() * faces.length)];
+        t++;
+        if (t > 20) { clearInterval(diceAnimInterval); icon.classList.remove('spinning'); }
+      }, 80);
+
+      socket.emit('roll-dice', payload => {
+        if (!payload) {
+          stopDiceSound();
+          document.getElementById('roll-btn').disabled = false;
+          document.getElementById('scr-dice').style.display = 'none';
+          return;
+        }
+        setTimeout(() => {
+          clearInterval(diceAnimInterval);
+          icon.classList.remove('spinning');
+          stopDiceSound();
+          playDiceSelected();
+          icon.textContent = '🎲';
+          document.getElementById('dice-label').textContent = 'Selected!';
+          document.getElementById('dice-member-name').textContent = payload.name;
+          const avEl = document.getElementById('dice-member-avatar');
+          if (payload.photo) {
+            avEl.innerHTML = `<img src="${payload.photo}" style="width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto;"/>`;
+          } else {
+            avEl.innerHTML = `<div class="avatar" style="width:120px;height:120px;background:${memberColor(payload.name)};font-size:3rem;margin:0 auto;">${getInitials(payload.name)}</div>`;
+          }
+          document.getElementById('dice-result').classList.remove('hidden');
+          // Highlight tile on board
+          document.querySelectorAll('.member-tile').forEach(t => t.classList.remove('rolling', 'selected'));
+          const tile = document.getElementById(`tile-${payload.memberIdx}`);
+          if (tile) tile.classList.add('selected');
+        }, 1200);
+      });
+    }
+
+    function beginQuiz() {
+      document.getElementById('scr-dice').style.display = 'none';
+      stopDiceSound();
+      showScreen('scr-quiz');
+      socket.emit('start-question');
+    }
+
+    // ──────────────────────────────────── QUIZ ───────────────────────────────────
+    function renderQuestion(data) {
+      questionIdx = data.questionIdx;
+      totalQuestions = data.totalQuestions;
+      currentPlayerCount = 0;
+
+      // Header
+      document.getElementById('quiz-q-progress').textContent = `Q ${data.questionIdx + 1} of ${data.totalQuestions}`;
+      buildProgressDots(data.questionIdx, data.totalQuestions);
+
+      // Question
+      document.getElementById('quiz-field-label').textContent = '';
+      document.getElementById('quiz-question').textContent = data.question;
+      document.getElementById('quiz-answered').textContent = `0/${currentPlayerCount || '?'}`;
+      document.getElementById('quiz-answer-progress').textContent = 'Waiting for answers…';
+
+      // Options
+      const opts = document.getElementById('quiz-options');
+      const labels = ['A', 'B', 'C', 'D'];
+      opts.innerHTML = data.options.map((opt, i) => `
+    <div class="opt-box" id="opt-${i}">
+      <span class="font-black text-yellow-400 text-lg w-7">${labels[i]}</span>
+      <span class="text-sm font-semibold">${esc(opt)}</span>
+    </div>
+  `).join('');
+
+      // Controls
+      document.getElementById('btn-reveal').style.display = 'inline-flex';
+      document.getElementById('btn-next-q').style.display = 'none';
+
+      // Timer
+      if (data.timer) startTimer(data.timer);
+      else { document.getElementById('timer-bar-wrap').style.display = 'none'; }
+    }
+
+    function buildProgressDots(idx, total) {
+      const c = document.getElementById('quiz-progress-dots');
+      c.innerHTML = Array.from({ length: total }, (_, i) =>
+        `<div style="width:8px;height:8px;border-radius:50%;background:${i < idx ? '#10b981' : i === idx ? '#f59e0b' : 'rgba(255,255,255,.2)'};transition:background .3s;"></div>`
+      ).join('');
+    }
+
+    function startTimer(seconds) {
+      clearInterval(timerInterval);
+      timerRemaining = seconds;
+      const bar = document.getElementById('timer-bar-wrap');
+      const fill = document.getElementById('timer-fill');
+      bar.style.display = 'block';
+      fill.style.width = '100%';
+      playCountdownTick(false);
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        const pct = Math.max(0, (timerRemaining / seconds) * 100);
+        fill.style.width = pct + '%';
+        if (timerRemaining > 0) {
+          playCountdownTick(timerRemaining <= 3);
+        }
+        if (timerRemaining <= 0) {
+          clearInterval(timerInterval);
+          playTimeUpCue();
+          toast("Time's up!", 'info');
+        }
+      }, 1000);
+    }
+
+    function revealQuestion() {
+      clearInterval(timerInterval);
+      document.getElementById('btn-reveal').style.display = 'none';
+      socket.emit('reveal-question');
+    }
+
+    function nextQuestion() {
+      socket.emit('next-question');
+    }
+
+    // ──────────────────────────────────── TRUTHS & LIE ───────────────────────────
+    function goToTruthsLie() {
+      playRevealSwish();
+      showScreen('scr-tl');
+      socket.emit('start-truths-lie');
+    }
+
+    function renderTLStatements(statements, memberName, memberPhoto) {
+      document.getElementById('tl-member-name').textContent = memberName;
+      const avEl = document.getElementById('tl-avatar');
+      if (memberPhoto) {
+        avEl.innerHTML = `<img src="${memberPhoto}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>`;
+      } else {
+        avEl.style.background = memberColor(memberName);
+        avEl.textContent = getInitials(memberName);
+      }
+
+      tlStatements = statements;
+      document.getElementById('tl-voted-count').textContent = `0/?`;
+      document.getElementById('tl-vote-progress').textContent = 'Waiting for votes…';
+
+      const c = document.getElementById('tl-statements');
+      c.innerHTML = statements.map((s, i) => `
+    <div class="stmt-card" id="stmt-${i}">
+      <span class="font-black text-yellow-400 text-2xl w-8 flex-shrink-0">${i + 1}</span>
+      <span class="text-sm leading-relaxed">${esc(s)}</span>
+      <span id="stmt-votes-${i}" class="ml-auto text-white/30 text-xs font-bold flex-shrink-0"></span>
+    </div>
+  `).join('');
+    }
+
+    function revealVote() {
+      playRevealHit();
+      socket.emit('reveal-vote');
+    }
+
+    // ──────────────────────────────────── SCOREBOARD ─────────────────────────────
+    function toggleScoreboard() {
+      document.getElementById('scoreboard-modal').classList.toggle('hidden');
+    }
+    function renderScorelist(scores, containerId) {
+      const medals = ['🥇', '🥈', '🥉'];
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = scores.map((p, i) => `
+    <div class="score-row">
+      <span>${medals[i] || `${i + 1}.`}</span>
+      <span class="flex-1 font-semibold">${esc(p.name)}</span>
+      <span class="text-yellow-400 font-black">${p.score} pts</span>
+    </div>
+  `).join('') || '<p class="text-white/30 text-sm text-center py-2">No players yet</p>';
+    }
+
+    // ──────────────────────────────────── SOCKET EVENTS ─────────────────────────
+    socket.on('players-update', players => {
+      currentPlayerCount = players.length;
+      const list = document.getElementById('lobby-list');
+      document.getElementById('lobby-count').textContent = `${players.length} / 15`;
+      list.innerHTML = players.length
+        ? players.map(p => `<div class="flex items-center gap-2 py-1"><div class="w-2 h-2 rounded-full bg-green-400"></div><span class="text-sm">${esc(p.name)}</span></div>`).join('')
+        : '<p class="text-white/30 text-xs text-center py-2">Waiting for players…</p>';
+      // Update scoreboard if open
+      renderScorelist(players, 'sb-list');
+      renderScorelist(players, 'quiz-score-list');
+      renderScorelist(players, 'tl-score-list');
+      renderScorelist(players, 'end-scores');
+    });
+
+    socket.on('game-started', data => {
+      finalePlayed = false;
+      stopConfetti();
+      showScreen('scr-board');
+      buildMemberGrid([]);
+      updateBoardRemaining([]);
+      document.getElementById('roll-btn').disabled = false;
+    });
+
+    socket.on('member-selected', data => {
+      currentMember = data;
+      currentMemberIdx = data.memberIdx;
+      // Grid: clear previous highlights (dice overlay handles the selected highlight)
+      document.querySelectorAll('.member-tile').forEach(t => t.classList.remove('rolling'));
+      // Pre-populate quiz header member info for when quiz screen is opened
+      const m = members[data.memberIdx] || { name: data.name, photo: data.photo || null };
+      const avEl = document.getElementById('quiz-avatar');
+      if (m.photo) {
+        avEl.innerHTML = `<img src="${m.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>`;
+        avEl.style.background = 'transparent';
+      } else {
+        avEl.style.background = memberColor(m.name);
+        avEl.textContent = getInitials(m.name);
+      }
+      document.getElementById('quiz-member-name').textContent = m.name;
+    });
+
+    socket.on('question', data => {
+      showScreen('scr-quiz');
+      renderQuestion(data);
+      document.getElementById('quiz-answered').textContent = `0/${currentPlayerCount}`;
+      document.getElementById('quiz-scores').classList.add('hidden');
+    });
+
+    socket.on('answer-update', ({ count, total }) => {
+      document.getElementById('quiz-answered').textContent = `${count}/${total}`;
+      document.getElementById('quiz-answer-progress').textContent = `${count} of ${total} answered`;
+    });
+
+    socket.on('all-answered', () => {
+      toast('All players answered!', 'success');
+    });
+
+    socket.on('question-revealed', data => {
+      clearInterval(timerInterval);
+      document.getElementById('timer-bar-wrap').style.display = 'none';
+      document.getElementById('btn-reveal').style.display = 'none';
+      playRevealHit();
+
+      // Colour options
+      const opts = document.getElementById('quiz-options');
+      const optEls = opts.querySelectorAll('.opt-box');
+      optEls.forEach(el => {
+        const text = el.querySelector('span:last-child').textContent;
+        if (text === data.correct) el.classList.add('correct');
+        else el.classList.add('wrong');
+      });
+
+      const isLast = questionIdx + 1 >= totalQuestions;
+      const btn = document.getElementById('btn-next-q');
+      btn.textContent = isLast ? 'See Profile →' : 'Next Question →';
+      btn.style.display = 'inline-flex';
+
+      // Show scores
+      renderScorelist(data.scores, 'quiz-score-list');
+      playLeaderboardRise();
+      document.getElementById('quiz-scores').classList.remove('hidden');
+
+      // Summary in answer progress
+      const correct = Object.values(data.results).filter(r => r.correct).length;
+      document.getElementById('quiz-answer-progress').textContent = `${correct} / ${Object.keys(data.results).length} got it right!`;
+    });
+
+    socket.on('profile-reveal', data => {
+      playRevealSwish();
+      showScreen('scr-profile');
+      const m = data.member;
+      // Avatar
+      const avEl = document.getElementById('profile-avatar-big');
+      if (m.photo) {
+        avEl.innerHTML = `<img src="${m.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"/>`;
+        avEl.style.background = 'transparent';
+      } else {
+        avEl.style.background = memberColor(m.name);
+        avEl.textContent = getInitials(m.name);
+      }
+      document.getElementById('profile-name').textContent = m.name;
+
+      // Details
+      const fieldMap = [
+        ['yearsOnTeam', 'Years on the team', '🏛'],
+        ['department', 'Department', '📍'],
+        ['hometown', 'Hometown', '🏠'],
+        ['occupation', 'Occupation', '💼'],
+        ['joinedYear', 'Year joined', '📅'],
+      ];
+      document.getElementById('profile-details').innerHTML = fieldMap.map(([f, label, icon]) => {
+        const v = m.details[f];
+        if (!v) return '';
+        const suffix = f === 'yearsOnTeam' ? ' yr' : '';
+        return `<div class="detail-row"><span class="mr-2">${icon}</span><span class="text-white/60 flex-1">${label}</span><span class="font-bold">${esc(v)}${suffix}</span></div>`;
+      }).join('');
+
+      renderScorelist(data.scores, 'sb-list');
+    });
+
+    socket.on('truths-lie-start', data => {
+      renderTLStatements(data.statements, data.memberName, data.memberPhoto);
+    });
+
+    socket.on('vote-update', ({ count, total }) => {
+      document.getElementById('tl-voted-count').textContent = `${count}/${total}`;
+      document.getElementById('tl-vote-progress').textContent = `${count} of ${total} voted`;
+    });
+
+    socket.on('all-voted', () => { toast('All players voted!', 'success'); });
+
+    socket.on('vote-revealed', data => {
+      playRevealHit();
+      const stmts = document.getElementById('tl-statements').querySelectorAll('.stmt-card');
+      data.statements.forEach((s, i) => {
+        if (s.isLie) stmts[i]?.classList.add('is-lie');
+        else stmts[i]?.classList.add('is-truth');
+      });
+
+      // Correct count
+      const correct = Object.values(data.results).filter(r => r.correct).length;
+      const total = Object.keys(data.results).length;
+      document.getElementById('tl-vote-progress').textContent = `${correct} / ${total} found the lie!`;
+      document.getElementById('btn-reveal-vote').textContent = 'Continue →';
+      document.getElementById('btn-reveal-vote').onclick = finishMember;
+
+      renderScorelist(data.scores, 'tl-score-list');
+      renderScorelist(data.scores, 'sb-list');
+      playLeaderboardRise();
+      document.getElementById('scr-tl-scores').classList.remove('hidden');
+    });
+
+    function finishMember() {
+      document.getElementById('scr-tl-scores').classList.add('hidden');
+      document.getElementById('quiz-scores').classList.add('hidden');
+      socket.emit('finish-member');
+    }
+
+    socket.on('return-to-board', data => {
+      showScreen('scr-board');
+      buildMemberGrid(data.playedMembers);
+      updateBoardRemaining(data.playedMembers);
+      const rollBtn = document.getElementById('roll-btn');
+      rollBtn.disabled = false;
+      document.getElementById('btn-reveal-vote').onclick = revealVote;
+      // Auto-roll when only one member is left — no need for the user to click
+      if (members.length - data.playedMembers.length === 1) {
+        setTimeout(() => rollDice(), 600);
+      }
+    });
+
+    socket.on('game-ended', data => {
+      showScreen('scr-end');
+      renderScorelist(data.scores, 'end-scores');
+      if (finalePlayed) return;
+      finalePlayed = true;
+      stopSuspenseMusic();
+      playFinalFanfare();
+      launchFinaleConfetti();
+      setTimeout(() => playApplause(2400), 360);
+    });
+
+    socket.on('game-reset', () => {
+      showScreen('scr-board');
+      buildMemberGrid([]);
+      updateBoardRemaining([]);
+      stopConfetti();
+    });
+
+    socket.on('host-disconnected', () => {
+      sessionStorage.removeItem('ktt.hostRoom');
+      toast('Connection lost', 'error');
+    });
+
+    // ──────────────────────────────────── END GAME ───────────────────────────────
+    function resetGame() { socket.emit('reset-game'); }
+
+    // ──────────────────────────────────── UTILS ──────────────────────────────────
+    function getInitials(name) {
+      if (!name) return '?';
+      const parts = name.trim().split(' ');
+      return parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : name.substring(0, 2).toUpperCase();
+    }
+    const COLOR_POOL = ['#7c3aed', '#0891b2', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#2563eb'];
+    function memberColor(name) {
+      if (!name) return '#374151';
+      let h = 0;
+      for (let i = 0; i < name.length; i++) h += name.charCodeAt(i);
+      return COLOR_POOL[h % COLOR_POOL.length];
+    }
+    function esc(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function escAttr(str) { return esc(str); }
+
+    function toast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.background = type === 'success' ? '#059669' : type === 'error' ? '#dc2626' : '#6d28d9';
+      el.style.color = '#fff';
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+
+    const datasetSelectEl = document.getElementById('dataset-select');
+    if (datasetSelectEl) {
+      datasetSelectEl.addEventListener('change', updateDatasetMetaLabel);
+    }
+    refreshDatasetSelect();
+  </script>
+</body>
+
+</html>

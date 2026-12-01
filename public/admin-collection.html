@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Know Thy Teammate — Admin Collection Portal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .gradient-bg {
+      background: linear-gradient(135deg, #1e0a3c 0%, #3b0764 50%, #1e1b4b 100%);
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .input-field {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: white;
+      border-radius: 0.5rem;
+      padding: 0.65rem 0.9rem;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-field:focus {
+      border-color: #a855f7;
+    }
+
+    .input-field::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .badge-pending {
+      background: #78350f;
+      color: #fde68a;
+    }
+
+    .badge-approved {
+      background: #14532d;
+      color: #86efac;
+    }
+
+    .badge-rejected {
+      background: #4c0519;
+      color: #fca5a5;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.15rem 0.6rem;
+      border-radius: 9999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .row-enter {
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    .btn-sm {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.3rem 0.9rem;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: opacity 0.18s;
+    }
+
+    .btn-sm:hover {
+      opacity: 0.8;
+    }
+
+    .btn-approve {
+      background: #16a34a;
+      color: white;
+    }
+
+    .btn-reject {
+      background: #dc2626;
+      color: white;
+    }
+
+    .btn-view {
+      background: rgba(168, 85, 247, 0.3);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.5);
+    }
+
+    .btn-export {
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: white;
+      font-weight: 700;
+      padding: 0.65rem 1.75rem;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .btn-export:hover {
+      opacity: 0.85;
+    }
+
+    .modal-bg {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+
+<body class="gradient-bg min-h-screen p-4">
+
+  <!-- LOGIN GATE -->
+  <div id="login-screen" class="flex items-center justify-center min-h-screen">
+    <div class="card rounded-2xl p-8 w-full max-w-sm text-center">
+      <div class="text-5xl mb-4">🔐</div>
+      <h1 class="text-2xl font-extrabold text-white mb-2">Admin Portal</h1>
+      <p class="text-purple-300 text-sm mb-6">Enter your admin token to continue.</p>
+      <input id="token-input" type="password" class="input-field mb-4" placeholder="Admin token" />
+      <button onclick="login()" class="btn-export w-full">Enter</button>
+      <p id="login-err" class="text-red-400 text-sm mt-3 hidden"></p>
+    </div>
+  </div>
+
+  <!-- MAIN ADMIN UI -->
+  <div id="main-ui" class="hidden max-w-5xl mx-auto">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pt-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-white">Know Thy Teammate</h1>
+        <p class="text-purple-300 text-sm">Collection Portal — Admin View</p>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="text-sm text-white">
+          <span id="count-pending" class="font-bold text-yellow-300">0</span> pending &nbsp;
+          <span id="count-approved" class="font-bold text-green-400">0</span> approved &nbsp;
+          <span id="count-total" class="font-bold text-purple-300">0</span> total
+        </span>
+        <button onclick="exportApproved()" class="btn-export text-sm">⬇ Export JSON</button>
+        <button onclick="loadSubmissions()"
+          class="text-purple-300 hover:text-white text-sm font-semibold transition-colors">↺ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="card rounded-xl px-4 py-3 mb-5 flex flex-wrap gap-3 items-center">
+      <input id="search-input" type="text" class="input-field max-w-xs" placeholder="Search by name or occupation…"
+        oninput="renderTable()" />
+      <div class="flex gap-2 flex-wrap">
+        <button data-filter="all" onclick="setFilter('all')"
+          class="filter-btn btn-sm bg-white/10 text-white active">All</button>
+        <button data-filter="pending" onclick="setFilter('pending')"
+          class="filter-btn btn-sm badge-pending">Pending</button>
+        <button data-filter="approved" onclick="setFilter('approved')"
+          class="filter-btn btn-sm badge-approved">Approved</button>
+        <button data-filter="rejected" onclick="setFilter('rejected')"
+          class="filter-btn btn-sm badge-rejected">Rejected</button>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card rounded-2xl overflow-hidden">
+      <table class="w-full text-sm text-white border-collapse">
+        <thead>
+          <tr class="text-purple-300 text-xs uppercase tracking-wider bg-white/5">
+            <th class="text-left px-4 py-3">Name</th>
+            <th class="text-left px-4 py-3 hidden md:table-cell">Occupation</th>
+            <th class="text-left px-4 py-3 hidden sm:table-cell">Submitted</th>
+            <th class="text-center px-4 py-3">Status</th>
+            <th class="text-right px-4 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="submissions-tbody">
+          <tr>
+            <td colspan="5" class="text-center py-10 text-purple-400">Loading…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p id="empty-msg" class="text-center text-purple-400 py-6 hidden">No submissions match this filter.</p>
+  </div>
+
+  <!-- DETAIL MODAL -->
+  <div id="detail-modal" class="fixed inset-0 modal-bg flex items-center justify-center p-4 z-50 hidden">
+    <div class="card rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto relative">
+      <button onclick="closeModal()"
+        class="absolute top-4 right-4 text-purple-400 hover:text-white text-xl leading-none">✕</button>
+      <div class="flex items-center gap-4 mb-4">
+        <img id="modal-avatar" src="" alt=""
+          class="w-16 h-16 rounded-full object-cover border-2 border-purple-500 hidden" />
+        <div id="modal-avatar-placeholder"
+          class="w-16 h-16 rounded-full bg-purple-700 flex items-center justify-center text-2xl font-bold text-white">
+        </div>
+        <div>
+          <h2 id="modal-name" class="text-xl font-extrabold text-white"></h2>
+          <span id="modal-status-badge" class="badge"></span>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <h3 class="text-purple-300 text-xs font-semibold uppercase tracking-widest mb-2">Details</h3>
+        <div id="modal-details" class="space-y-1 text-sm text-white"></div>
+      </div>
+
+      <div class="mb-4">
+        <h3 class="text-purple-300 text-xs font-semibold uppercase tracking-widest mb-2">Truths</h3>
+        <ul id="modal-truths" class="space-y-1 text-sm text-white list-disc list-inside"></ul>
+      </div>
+
+      <div class="mb-5">
+        <h3 class="text-purple-300 text-xs font-semibold uppercase tracking-widest mb-2">The Lie</h3>
+        <p id="modal-lie" class="text-sm text-red-300 font-semibold"></p>
+      </div>
+
+      <div class="mb-5">
+        <h3 class="text-purple-300 text-xs font-semibold uppercase tracking-widest mb-2">Occupation Alternatives
+          <span class="text-white/30 font-normal normal-case">(believable wrong quiz answers)</span>
+        </h3>
+        <div class="flex flex-col gap-2">
+          <input type="text" id="modal-occ-alt-1" placeholder="Alt 1" maxlength="80"
+            class="w-full bg-white/10 text-white text-sm rounded-lg px-3 py-1.5 border border-white/10 focus:border-purple-500 outline-none" />
+          <input type="text" id="modal-occ-alt-2" placeholder="Alt 2" maxlength="80"
+            class="w-full bg-white/10 text-white text-sm rounded-lg px-3 py-1.5 border border-white/10 focus:border-purple-500 outline-none" />
+          <input type="text" id="modal-occ-alt-3" placeholder="Alt 3" maxlength="80"
+            class="w-full bg-white/10 text-white text-sm rounded-lg px-3 py-1.5 border border-white/10 focus:border-purple-500 outline-none" />
+        </div>
+        <button onclick="saveOccupationAlts()"
+          class="btn-sm bg-purple-600 hover:bg-purple-500 text-white mt-2 text-xs">Save Alternatives</button>
+      </div>
+
+      <div class="flex gap-3 justify-end" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 text-white text-sm font-semibold py-2 px-5 rounded-full shadow-lg hidden z-50">
+  </div>
+
+  <script>
+    let ADMIN_TOKEN = '';
+    let submissions = [];
+    let currentFilter = 'all';
+    let currentDetailId = null;
+
+    // ── Auth ──────────────────────────────────────────────────────────────────
+    function login() {
+      const t = document.getElementById('token-input').value.trim();
+      if (!t) return;
+      ADMIN_TOKEN = t;
+      loadSubmissions();
+    }
+    document.getElementById('token-input').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+    // ── API helpers ───────────────────────────────────────────────────────────
+    async function apiFetch(path, opts = {}) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: { 'x-admin-token': ADMIN_TOKEN, 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      });
+      return res;
+    }
+
+    async function loadSubmissions() {
+      const res = await apiFetch('/api/collect/list');
+      if (res.status === 401) {
+        document.getElementById('login-err').textContent = 'Invalid token.';
+        document.getElementById('login-err').classList.remove('hidden');
+        return;
+      }
+
+      if (!res.ok) {
+        let msg = `Failed to load submissions (${res.status})`;
+        try {
+          const data = await res.json();
+          if (data && data.error) msg = data.error;
+        } catch (_) {
+          // Ignore parse issues and use fallback message.
+        }
+        showToast(msg, 'red');
+        return;
+      }
+
+      const data = await res.json();
+      if (!Array.isArray(data)) {
+        showToast('Unexpected response format from server.', 'red');
+        return;
+      }
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('main-ui').classList.remove('hidden');
+      submissions = data;
+      renderTable();
+      updateCounts();
+    }
+
+    function updateCounts() {
+      if (!Array.isArray(submissions)) return;
+      document.getElementById('count-total').textContent = submissions.length;
+      document.getElementById('count-pending').textContent = submissions.filter(s => s.status === 'pending').length;
+      document.getElementById('count-approved').textContent = submissions.filter(s => s.status === 'approved').length;
+    }
+
+    // ── Filter / search ───────────────────────────────────────────────────────
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('ring-2', b.dataset.filter === f));
+      renderTable();
+    }
+
+    function renderTable() {
+      if (!Array.isArray(submissions)) {
+        submissions = [];
+      }
+
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const filtered = submissions.filter(s => {
+        const matchStatus = currentFilter === 'all' || s.status === currentFilter;
+        const matchQ = !q || s.name.toLowerCase().includes(q) || (s.details?.occupation || '').toLowerCase().includes(q);
+        return matchStatus && matchQ;
+      });
+
+      const tbody = document.getElementById('submissions-tbody');
+      const empty = document.getElementById('empty-msg');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(s => `
+      <tr class="border-t border-white/5 hover:bg-white/5 transition-colors row-enter" data-id="${s._id}">
+        <td class="px-4 py-3 font-semibold">${esc(s.name)}</td>
+        <td class="px-4 py-3 hidden md:table-cell text-purple-300">${esc(s.details?.occupation || '—')}</td>
+        <td class="px-4 py-3 hidden sm:table-cell text-purple-400 text-xs">${formatDate(s.createdAt)}</td>
+        <td class="px-4 py-3 text-center"><span class="badge badge-${s.status}">${s.status}</span></td>
+        <td class="px-4 py-3 text-right">
+          <div class="flex gap-2 justify-end flex-wrap">
+            <button onclick="openModal('${s._id}')" class="btn-sm btn-view">View</button>
+            ${s.status !== 'approved' ? `<button onclick="updateStatus('${s._id}','approved')" class="btn-sm btn-approve">Approve</button>` : ''}
+            ${s.status !== 'rejected' ? `<button onclick="updateStatus('${s._id}','rejected')" class="btn-sm btn-reject">Reject</button>` : ''}
+          </div>
+        </td>
+      </tr>
+    `).join('');
+    }
+
+    // ── Status update ─────────────────────────────────────────────────────────
+    async function updateStatus(id, status) {
+      const res = await apiFetch(`/api/collect/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) { showToast('Update failed.', 'red'); return; }
+      const updated = await res.json();
+      const idx = submissions.findIndex(s => s._id === id);
+      if (idx !== -1) submissions[idx].status = updated.status;
+      renderTable();
+      updateCounts();
+      showToast(`Marked as ${status}.`, status === 'approved' ? 'green' : 'red');
+      if (currentDetailId === id) openModal(id);
+    }
+
+    // ── Detail modal ──────────────────────────────────────────────────────────
+    async function openModal(id) {
+      currentDetailId = id;
+      const res = await apiFetch(`/api/collect/${id}`);
+      if (!res.ok) return;
+      const s = await res.json();
+
+      document.getElementById('modal-name').textContent = s.name;
+
+      const badge = document.getElementById('modal-status-badge');
+      badge.textContent = s.status;
+      badge.className = `badge badge-${s.status}`;
+
+      const avatar = document.getElementById('modal-avatar');
+      const placeholder = document.getElementById('modal-avatar-placeholder');
+      if (s.photo) {
+        avatar.src = s.photo;
+        avatar.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      } else {
+        avatar.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        placeholder.textContent = s.name.charAt(0).toUpperCase();
+      }
+
+      const detailLabels = { yearsOnTeam: 'Years on the team', department: 'Department', hometown: 'Hometown', occupation: 'Occupation', joinedYear: 'Year joined' };
+      document.getElementById('modal-details').innerHTML = Object.entries(detailLabels)
+        .map(([k, label]) => s.details?.[k] ? `<div class="flex justify-between"><span class="text-purple-300">${label}</span><span>${esc(s.details[k])}</span></div>` : '')
+        .join('');
+
+      document.getElementById('modal-truths').innerHTML = (s.truths || []).map(t => `<li>${esc(t)}</li>`).join('');
+      document.getElementById('modal-lie').textContent = s.lie || '';
+
+      const alts = Array.isArray(s.occupationAlts) ? s.occupationAlts : [];
+      document.getElementById('modal-occ-alt-1').value = alts[0] || '';
+      document.getElementById('modal-occ-alt-2').value = alts[1] || '';
+      document.getElementById('modal-occ-alt-3').value = alts[2] || '';
+
+      const actions = document.getElementById('modal-actions');
+      actions.innerHTML = `
+      ${s.status !== 'approved' ? `<button onclick="updateStatus('${s._id}','approved')" class="btn-sm btn-approve">Approve</button>` : ''}
+      ${s.status !== 'rejected' ? `<button onclick="updateStatus('${s._id}','rejected')" class="btn-sm btn-reject">Reject</button>` : ''}
+      ${s.status !== 'pending' ? `<button onclick="updateStatus('${s._id}','pending')"  class="btn-sm bg-white/10 text-white">Reset to Pending</button>` : ''}
+    `;
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      currentDetailId = null;
+    }
+    document.getElementById('detail-modal').addEventListener('click', function (e) {
+      if (e.target === this) closeModal();
+    });
+
+    async function saveOccupationAlts() {
+      if (!currentDetailId) return;
+      const alts = [
+        document.getElementById('modal-occ-alt-1').value.trim(),
+        document.getElementById('modal-occ-alt-2').value.trim(),
+        document.getElementById('modal-occ-alt-3').value.trim(),
+      ].filter(Boolean);
+      try {
+        const res = await fetch(`/api/collect/${currentDetailId}/alts?token=${encodeURIComponent(ADMIN_TOKEN)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ occupationAlts: alts }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showToast(data.error || 'Failed to save alternatives', 'red');
+          return;
+        }
+        const updated = await res.json();
+        const idx = submissions.findIndex(s => s._id === currentDetailId);
+        if (idx >= 0) submissions[idx].occupationAlts = updated.occupationAlts || [];
+        showToast('Occupation alternatives saved!', 'green');
+      } catch (err) {
+        showToast('Network error saving alternatives', 'red');
+      }
+    }
+
+    // ── Export ─────────────────────────────────────────────────────────────────
+    async function exportApproved() {
+      const url = `/api/collect/export?token=${encodeURIComponent(ADMIN_TOKEN)}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        let msg = `Export failed (${res.status})`;
+        try {
+          const data = await res.json();
+          if (data && data.error) msg = data.error;
+        } catch (_) {
+          // Ignore JSON parse issues and keep fallback message.
+        }
+        showToast(msg, 'red');
+        return;
+      }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'members.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Export downloaded!', 'green');
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function esc(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function formatDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function showToast(msg, color = 'purple') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-6 left-1/2 -translate-x-1/2 text-white text-sm font-semibold py-2 px-5 rounded-full shadow-lg z-50 ${color === 'green' ? 'bg-green-600' : color === 'red' ? 'bg-red-600' : 'bg-purple-700'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+  </script>
+</body>
+
+</html>

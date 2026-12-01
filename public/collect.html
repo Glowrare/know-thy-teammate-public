@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Know Thy Teammate — Submit Your Details</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .gradient-bg {
+      background: linear-gradient(135deg, #1e0a3c 0%, #3b0764 50%, #1e1b4b 100%);
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .step-fade {
+      animation: fadeIn 0.35s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .input-field {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: white;
+      border-radius: 0.5rem;
+      padding: 0.65rem 0.9rem;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-field:focus {
+      border-color: #a855f7;
+    }
+
+    .input-field::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .input-field option {
+      background: #1e0a3c;
+      color: white;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: white;
+      font-weight: 700;
+      padding: 0.75rem 2rem;
+      border-radius: 9999px;
+      transition: opacity 0.2s;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.85;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      color: white;
+      font-weight: 600;
+      padding: 0.65rem 1.5rem;
+      border-radius: 9999px;
+      transition: background 0.2s;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .truth-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .avatar-preview {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #a855f7;
+      display: none;
+    }
+
+    .step-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      transition: background 0.3s;
+    }
+
+    .step-dot.active {
+      background: #a855f7;
+    }
+
+    .step-dot.done {
+      background: #22c55e;
+    }
+  </style>
+</head>
+
+<body class="gradient-bg min-h-screen flex items-center justify-center p-4">
+
+  <div class="w-full max-w-lg">
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <h1 class="text-3xl font-extrabold text-white tracking-tight">Know Thy Teammate</h1>
+      <p class="text-purple-300 mt-1 text-sm">Fill in your details before game night 🎉</p>
+    </div>
+
+    <!-- Step indicator -->
+    <div class="flex justify-center gap-3 mb-6" id="stepDots">
+      <div class="step-dot active" id="dot1"></div>
+      <div class="step-dot" id="dot2"></div>
+      <div class="step-dot" id="dot3"></div>
+      <div class="step-dot" id="dot4"></div>
+    </div>
+
+    <!-- STEP 1: Your Info -->
+    <div class="card rounded-2xl p-6 step-fade" id="step1">
+      <h2 class="text-xl font-bold text-white mb-1">Step 1 of 3 — Your Info</h2>
+      <p class="text-purple-300 text-sm mb-5">Let's start with the basics.</p>
+
+      <div class="mb-4">
+        <label class="text-white text-sm font-semibold mb-1 block">Full Name *</label>
+        <input id="inp-name" type="text" class="input-field" placeholder="e.g. Blessing Okeke" maxlength="80" />
+      </div>
+
+      <div class="mb-5">
+        <label class="text-white text-sm font-semibold mb-1 block">Profile Photo <span
+            class="text-purple-300 font-normal">(optional)</span></label>
+        <div class="flex items-center gap-4">
+          <img id="avatar-preview" class="avatar-preview" src="" alt="avatar" />
+          <label class="btn-ghost text-sm cursor-pointer">
+            Choose Photo
+            <input id="inp-photo" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="btn-remove-photo" class="text-purple-400 text-xs hidden" onclick="removePhoto()">Remove</button>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button class="btn-primary" onclick="goToStep(2)">Next →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Your Details -->
+    <div class="card rounded-2xl p-6 step-fade hidden" id="step2">
+      <h2 class="text-xl font-bold text-white mb-1">Step 2 of 3 — Your Details</h2>
+      <p class="text-purple-300 text-sm mb-5">These will be used for quiz questions — be honest!</p>
+
+      <div class="space-y-4">
+        <div>
+          <label class="text-white text-sm font-semibold mb-1 block">Years on the team *</label>
+          <input id="inp-yearsOnTeam" type="number" min="1" max="99" class="input-field" placeholder="e.g. 5" />
+        </div>
+        <div>
+          <label class="text-white text-sm font-semibold mb-1 block">Department *</label>
+          <input id="inp-department" type="text" class="input-field" placeholder="e.g. Engineering" maxlength="80" />
+        </div>
+        <div>
+          <label class="text-white text-sm font-semibold mb-1 block">Hometown *</label>
+          <input id="inp-hometown" type="text" class="input-field" placeholder="e.g. Austin" maxlength="80" />
+        </div>
+        <div>
+          <label class="text-white text-sm font-semibold mb-1 block">Occupation *</label>
+          <input id="inp-occupation" type="text" class="input-field" placeholder="e.g. Software Developer"
+            maxlength="80" />
+        </div>
+        <div>
+          <label class="text-white text-sm font-semibold mb-1 block">Year joined the team *</label>
+          <input id="inp-joinedYear" type="number" min="1950" max="2026" class="input-field"
+            placeholder="e.g. 2015" />
+        </div>
+      </div>
+
+      <div class="flex justify-between mt-6">
+        <button class="btn-ghost" onclick="goToStep(1)">← Back</button>
+        <button class="btn-primary" onclick="goToStep(3)">Next →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Truths & Lie -->
+    <div class="card rounded-2xl p-6 step-fade hidden" id="step3">
+      <h2 class="text-xl font-bold text-white mb-1">Step 3 of 3 — Two Truths &amp; a Lie</h2>
+      <p class="text-purple-300 text-sm mb-5">Write statements about yourself. At least 2 truths and exactly 1 lie.
+        Teammates will vote to find the lie!</p>
+
+      <div class="mb-4">
+        <label class="text-white text-sm font-semibold mb-2 block">Truths *</label>
+        <div id="truths-container" class="space-y-2">
+          <div class="truth-row">
+            <input type="text" class="input-field truth-input" placeholder="Truth 1" maxlength="200" />
+          </div>
+          <div class="truth-row">
+            <input type="text" class="input-field truth-input" placeholder="Truth 2" maxlength="200" />
+          </div>
+        </div>
+        <button onclick="addTruth()"
+          class="mt-2 text-purple-300 text-sm font-semibold hover:text-purple-200 transition-colors">+ Add another
+          truth</button>
+      </div>
+
+      <div class="mb-6">
+        <label class="text-white text-sm font-semibold mb-1 block">The Lie *</label>
+        <input id="inp-lie" type="text" class="input-field" placeholder="Something that sounds true but isn't…"
+          maxlength="200" />
+      </div>
+
+      <div class="flex justify-between">
+        <button class="btn-ghost" onclick="goToStep(2)">← Back</button>
+        <button id="btn-submit" class="btn-primary" onclick="submitForm()">Submit ✓</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Done -->
+    <div class="card rounded-2xl p-8 text-center step-fade hidden" id="step4">
+      <div class="text-6xl mb-4">🎉</div>
+      <h2 class="text-2xl font-extrabold text-white mb-2">You're all set!</h2>
+      <p class="text-purple-300 mb-1">Your info is in and officially on The Hangout Syndicate's radar.</p>
+      <p class="text-purple-400 text-sm">We will get everything lined up for the Tech Team Spring Hangout on April 04.
+      </p>
+      <p class="text-white text-sm mt-4 font-semibold">See you at the hangout, ready for the fun. 🎮</p>
+    </div>
+
+    <!-- Error toast -->
+    <div id="toast"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-600 text-white text-sm font-semibold py-2 px-5 rounded-full shadow-lg hidden transition-all z-50">
+    </div>
+  </div>
+
+  <script>
+    let photoBase64 = null;
+
+    // ── Photo handling ─────────────────────────────────────────────────────────
+    document.getElementById('inp-photo').addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        resizeImage(e.target.result, 400, (dataUrl) => {
+          photoBase64 = dataUrl;
+          const preview = document.getElementById('avatar-preview');
+          preview.src = dataUrl;
+          preview.style.display = 'block';
+          document.getElementById('btn-remove-photo').classList.remove('hidden');
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function resizeImage(dataUrl, maxSize, cb) {
+      const img = new Image();
+      img.onload = function () {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxSize || h > maxSize) {
+          if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else { w = Math.round(w * maxSize / h); h = maxSize; }
+        }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        cb(canvas.toDataURL('image/jpeg', 0.75));
+      };
+      img.src = dataUrl;
+    }
+
+    function removePhoto() {
+      photoBase64 = null;
+      document.getElementById('avatar-preview').style.display = 'none';
+      document.getElementById('avatar-preview').src = '';
+      document.getElementById('inp-photo').value = '';
+      document.getElementById('btn-remove-photo').classList.add('hidden');
+    }
+
+    // ── Truths dynamic rows ────────────────────────────────────────────────────
+    function addTruth() {
+      const container = document.getElementById('truths-container');
+      const idx = container.querySelectorAll('.truth-row').length + 1;
+      const row = document.createElement('div');
+      row.className = 'truth-row';
+      row.innerHTML = `
+      <input type="text" class="input-field truth-input" placeholder="Truth ${idx}" maxlength="200" />
+      <button onclick="this.closest('.truth-row').remove()" class="text-purple-400 hover:text-red-400 transition-colors text-lg leading-none px-1">✕</button>
+    `;
+      container.appendChild(row);
+    }
+
+    // ── Step navigation ────────────────────────────────────────────────────────
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+
+    function goToStep(n) {
+      if (n === 2 && !validateStep1()) return;
+      if (n === 3 && !validateStep2()) return;
+
+      [1, 2, 3, 4].forEach(i => {
+        document.getElementById(`step${i}`).classList.add('hidden');
+        const dot = document.getElementById(`dot${i}`);
+        if (dot) {
+          dot.classList.remove('active', 'done');
+          if (i < n) dot.classList.add('done');
+        }
+      });
+      const current = document.getElementById(`step${n}`);
+      current.classList.remove('hidden');
+      current.classList.add('step-fade');
+      const activeDot = document.getElementById(`dot${n}`);
+      if (activeDot) activeDot.classList.add('active');
+    }
+
+    function validateStep1() {
+      const name = document.getElementById('inp-name').value.trim();
+      if (!name) { showToast('Please enter your name.'); return false; }
+      return true;
+    }
+
+    function validateStep2() {
+      const fields = ['yearsOnTeam', 'department', 'hometown', 'occupation', 'joinedYear'];
+      const labels = { yearsOnTeam: 'Years on the team', department: 'Department', hometown: 'Hometown', occupation: 'Occupation', joinedYear: 'Year joined' };
+      for (const f of fields) {
+        if (!document.getElementById(`inp-${f}`).value.trim()) {
+          showToast(`Please fill in: ${labels[f]}`);
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // ── Submit ─────────────────────────────────────────────────────────────────
+    async function submitForm() {
+      const truths = [...document.querySelectorAll('.truth-input')]
+        .map(i => i.value.trim()).filter(Boolean);
+      const lie = document.getElementById('inp-lie').value.trim();
+
+      if (truths.length < 2) { showToast('Please enter at least 2 truths.'); return; }
+      if (!lie) { showToast('Please enter your lie.'); return; }
+
+      const payload = {
+        name: document.getElementById('inp-name').value.trim(),
+        photo: photoBase64 || null,
+        details: {
+          yearsOnTeam: document.getElementById('inp-yearsOnTeam').value.trim(),
+          department: document.getElementById('inp-department').value.trim(),
+          hometown: document.getElementById('inp-hometown').value.trim(),
+          occupation: document.getElementById('inp-occupation').value.trim(),
+          joinedYear: document.getElementById('inp-joinedYear').value.trim(),
+        },
+        truths,
+        lie,
+      };
+
+      const btn = document.getElementById('btn-submit');
+      btn.disabled = true;
+      btn.textContent = 'Submitting…';
+
+      try {
+        const res = await fetch('/api/collect/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Submission failed.'); btn.disabled = false; btn.textContent = 'Submit ✓'; return; }
+        goToStep(4);
+        document.getElementById('stepDots').style.display = 'none';
+      } catch (err) {
+        showToast('Network error — please try again.');
+        btn.disabled = false;
+        btn.textContent = 'Submit ✓';
+      }
+    }
+  </script>
+</body>
+
+</html>
